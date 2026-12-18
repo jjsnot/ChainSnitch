@@ -10,6 +10,10 @@ RUN mkdir public/src && node --input-type=module -e '\
     writeFileSync("public/src/" + file + ".js", stripTypeScriptTypes(source)); \
   }' && sed -i 's|/src/api.ts|/src/api.js|g; s|/src/contract.ts|/src/contract.js|g' public/*.js
 
+# Refresh cached styles, entry points and their module imports together.
+RUN version=$(sha256sum public/*.html public/*.css public/*.js public/src/*.js | sha256sum | cut -c1-16) && \
+    sed -i -E "s#(\\.(js|css))\"#\\1?v=$version\"#g" public/*.html public/*.js
+
 FROM python:3.12-slim
 WORKDIR /app
 COPY pyproject.toml README.md ./
