@@ -1,86 +1,90 @@
 # ChainSnitch
 
-**An AI investigator for stolen crypto.** Paste a transaction hash. A Grok agent follows the money across addresses, draws what it finds on a live graph and writes a report in which every claim links back to the original blockchain record. The investigator watches, clicks a node to redirect the agent, and opens any edge to see the raw source.
+**An AI investigator for stolen crypto.** Paste a transaction hash. A hybrid Grok agent follows the money across addresses and chains, enriches leads with live web & X (Twitter) intelligence, draws what it finds on a live graph and writes a report in which every claim links back to the original record. The investigator watches live, clicks a node to redirect the agent, and opens any edge to see the raw source.
 
 Built for Grok Build Hackathon Vienna, December 2026.
 
-> **Status · V1:** specification and frontend contract. The backend and UI are being built against [`contract/`](contract/). This README describes the target behaviour of the first release.
+> **Status · V1 Backend Ready:** complete Python/FastAPI backend, hybrid `xai-sdk` agent loop, real OFAC/Etherscan attribution store, verified offline & live forensic tests, and the shared frontend event contract in [`contract/`](contract/).
 
 ## What you see
 
-Three panels. **Left:** the agent's reasoning and tool calls as they happen. **Centre:** the money-flow graph, growing live. Solid edges are observed facts, dashed edges are hypotheses. **Right:** the selected record with its exact amounts, block and raw API response.
+Three panels. **Left:** the agent's reasoning, on-chain tool calls and live X/Web OSINT lookups as they happen. **Centre:** the money-flow graph, growing live. Solid edges are observed facts, dashed edges are hypotheses, grey edges have no backing record. **Right:** the selected evidence record with exact integer amounts, block, SHA-256 source digests and raw API response, plus one-click dossier export.
 
-Grok can stop and ask a question. Its options appear as buttons. Right-click a node for **Deep Dive**, **Prune** or **Pin**, or type an instruction. Grok reads it before its next step.
+Grok can pause and ask a question — its options appear as buttons. Right-click a node for **Deep Dive**, **Prune** or **Pin**, or send a free-text instruction. `Prune` and `Pin` update the graph immediately while steering Grok's next step.
 
-## Demo case: Ronin exploit, Ethereum
+## Reference cases (built-in 1-click presets)
 
-1. [Transaction 1](https://etherscan.io/tx/0x47798dbe0585d1c5635ecbd7b16d18ad5d81577f523e2ea42d87190bcbda0715): the Ronin Bridge Exploiter sends 500 ETH to `0x9fae…533f`, which held **0 wei** before. Every wei there afterwards is exploit money. Solid edge.
-2. [Transaction 2](https://etherscan.io/tx/0xc8330a1f61a513ae7d0e0fe825bf4d1ca50dcd1b3d6805e16a340696ff096f1c): `0x9fae…533f` sends 5 ETH to another empty address. Solid edge.
-3. [Transaction 3](https://etherscan.io/tx/0xb4a10ba6d65564b7c16301c160d6cc20c302930372bbc7b6ae8b6c7c00e6329b): the exploiter sends 750 ETH more to `0x9fae…533f`, which still holds 32,103,411,039,000 wei. From now on, later outflows mix two deposits. Grok draws this one **dashed** as `mixed_funds` and says why.
-
-Second case: [Stars Arena](https://snowtrace.io/tx/0x4f37ffecdad598f53b8d5a2d9df98e3c00fbda4328585eb9947a412b5fe17ac5) on Avalanche C-Chain. The exploit transaction has 11 internal transfers. The last one returns 266,103.97278 AVAX to the attacker.
+1. **Ronin exploit (Ethereum):**
+   - [Transaction 1](https://etherscan.io/tx/0x47798dbe0585d1c5635ecbd7b16d18ad5d81577f523e2ea42d87190bcbda0715): the OFAC-sanctioned Ronin Bridge Exploiter sends 500 ETH to `0x9fae…533f`, which held **0 wei** before. Solid `fact` edge.
+   - [Transaction 2](https://etherscan.io/tx/0xc8330a1f61a513ae7d0e0fe825bf4d1ca50dcd1b3d6805e16a340696ff096f1c): `0x9fae…533f` sends 5 ETH to another empty address (`0xbc77…d8c8`). Solid `fact` edge.
+   - [Transaction 3](https://etherscan.io/tx/0xb4a10ba6d65564b7c16301c160d6cc20c302930372bbc7b6ae8b6c7c00e6329b): the exploiter sends 750 ETH more to `0x9fae…533f`, which still holds `32,103,411,039,000` wei. Later outflows mix deposits → Grok draws this edge **dashed** as `mixed_funds`.
+2. **Stars Arena exploit (Avalanche C-Chain):** [0x4f37…17ac5](https://snowtrace.io/tx/0x4f37ffecdad598f53b8d5a2d9df98e3c00fbda4328585eb9947a412b5fe17ac5) — 11 internal transfers; the last returns `266,103.97278 AVAX` gross to the initiator (`unknown_balance`).
+3. **Cross-chain THORChain swap (Ethereum → Bitcoin):** [0xd6c5…62e3f](https://etherscan.io/tx/0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f) (`0.069 ETH`) verified via Midgard memo & Mempool.space to [1975ef8a…:0](https://mempool.space/tx/1975ef8a785cc162f451a638f834db43f5f0c67aaa5b3b1b728bdfc9fd5c26c6) (`221,535 sat` BTC).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    UI["Next.js + React Flow"] -- "POST /cases, /steer" --> API["FastAPI"]
-    API -- "SSE events" --> UI
-    API --> Loop["Agent loop"]
-    Loop <-- "tool calls" --> Grok["Grok (xAI API)"]
-    Loop --> Tools["inspect_tx · explore_address · update_graph · ask_investigator"]
-    Tools --> RS["Routescan API (+ read-through cache)"]
-    Tools --> Ev[("Evidence records EV-01…")]
+    UI["Next.js + React Flow"] -- "POST /cases, /steer · GET /dossier" --> API["FastAPI"]
+    API -- "SSE (id: seq)" --> UI
+    API --> Loop["Hybrid Agent Loop"]
+    Loop <-- "xai-sdk (Responses API)" --> Grok["Grok + web_search · x_search · code_execution"]
+    Loop --> Tools["inspect_tx · explore_address · check_thorchain_swap · update_graph · ask_investigator"]
+    Tools --> Chain["Routescan (ETH/AVAX) · Midgard · Mempool.space (+ SHA-256 cache)"]
+    Tools --> Labels[("OFAC + Etherscan Attribution Store")]
+    Tools --> Ev[("Immutable Evidence EV-01…")]
 ```
 
-One agent and one loop. Grok decides every step: what to fetch, what to draw, when to ask the investigator and when to write the report. The backend runs the tools, records evidence and streams events. It never overrides a decision Grok makes.
-
-```python
-messages = [SYSTEM_PROMPT, goal, seed_result]        # seed tx is fetched before Grok's first turn
-for step in range(MAX_STEPS):                        # safety stop against runaway cost, 30 by default
-    reply = grok.chat(messages, tools=TOOLS)
-    if not reply.tool_calls:
-        emit("report", reply.text); break            # Grok decided it is done
-    for call in reply.tool_calls:
-        result = run_tool(call)                       # fetch, assign EV ids, emit events
-        messages.append(tool_result(call, result))
-    messages += pending_steering()                    # Deep Dive / Prune / Pin / text
-```
-
-Adding a capability means adding one tool. See [docs/backend.md](docs/backend.md) for tool schemas, the system prompt, storage and data sources. See [contract/](contract/) for every event the UI receives.
+One agent and one loop. Grok decides every investigative step: what to trace on-chain, what to search on X/Web, what to draw, when to ask the investigator and when to write the report. The backend validates arguments, executes forensic tools, assigns immutable `EV-xx` records, hydrates edge values from stored data and streams SSE events.
 
 ## Why not just give a generic agent an explorer API?
 
-1. **No invented numbers.** Grok never writes a hash or an amount. It links edges to evidence IDs, and the backend copies the exact values from the stored API response. An edge without a record is drawn grey, so a guess can never look like a fact.
-2. **Forensic context in every tool result.** Each transfer arrives with its exact wei amount, the recipient's balance just before it, and any known label for the address. The agent reasons about money flows, not about pages of raw JSON.
-3. **A graph you can steer.** Branching money flows do not fit in a chat transcript. The investigator sees the whole case at once and redirects the agent with a click.
+1. **No invented numbers.** Grok never writes a hash, address or amount into a verified edge. It calls `update_graph` with an `ev_id`, and the backend copies exact integer values from the stored API response. Unbacked edges stay grey.
+2. **Forensic context in every tool result.** Each transfer arrives with exact integer wei, verified opening balance before credit, and sourced OFAC/Etherscan labels — plus cross-chain THORChain swap verification and native Grok X/Web OSINT.
+3. **A graph you can steer.** Branching multi-chain money flows do not fit in a terminal transcript. The investigator sees facts vs hypotheses at a glance and redirects the agent with a click.
 
 ## Evidence rules
 
-The system prompt gives Grok these rules. The tools supply the data they need.
+- Recipient opening balance **0 wei** (verified isolated credit) → **fact** (solid edge).
+- **Positive** opening balance → **hypothesis** (`mixed_funds`, dashed edge).
+- Missing, imprecise or internal-transfer balance → **hypothesis** (`unknown_balance`, dashed edge). The movement itself is always preserved.
+- Cross-chain THORChain swaps require an exact single-action Midgard match, memo destination match and confirmed Bitcoin output; otherwise `unresolved`.
+- Address labels carry explicit `source` and `date` provenance; a label applies only to that address and never by itself proves cash-out.
+- Reports separate **Facts**, **Hypotheses** and **Open questions**, cite `[EV-xx]` for every claim, and export directly into a structured dossier + CEX freeze-request template.
 
-- A recipient that held **0** before a transfer received only that transfer's funds: the edge is a **fact**.
-- A recipient with a **positive** opening balance mixes funds: the edge is a **hypothesis** (`mixed_funds`).
-- A missing or imprecise balance gives a **hypothesis** (`unknown_balance`). The transfer itself is always recorded.
-- An address label is a clue with a source and a date. It applies to that address only and does not by itself end a branch.
-- The report separates facts, hypotheses and open questions, and cites `[EV-xx]` for every claim.
+## Quickstart (Backend)
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
+cp .env.example .env           # set XAI_API_KEY for live Grok runs
+
+# Run offline + integration + API test suite
+.venv/bin/pytest -v
+
+# Start FastAPI server on http://localhost:8000 (Swagger docs at /docs)
+.venv/bin/uvicorn backend.api.app:app --reload --port 8000
+
+# Verify & warm cache for all 3 real reference cases on live public APIs
+.venv/bin/python -m backend.scripts.run_case --warm-presets
+```
 
 ## Repository
 
 | Path | Contents |
 |---|---|
-| [`contract/`](contract/) | Event and API types shared by backend and UI, with a full example case |
-| [`docs/backend.md`](docs/backend.md) | Implementation spec: loop, tools, prompt, storage, data sources, reference cases |
-| [`docs/research/`](docs/research/) | Pre-build research: hackathon facts, competitors, investigator workflow, papers, data sources. Its architecture sketch is superseded. |
+| [`contract/`](contract/) | Shared TypeScript types, integration guide and Ronin example stream (`tsc --strict` verified) |
+| [`backend/`](backend/) | FastAPI server, hybrid `xai-sdk` Grok agent loop, Routescan/Midgard/Mempool clients, attribution store, verifier and dossier export |
+| [`docs/backend.md`](docs/backend.md) | Complete backend specification, API & tool reference |
+| [`tests/`](tests/) & [`evals/`](evals/) | Unit, integration, E2E API tests and 37 SHA-256 pinned real blockchain captures |
+| [`docs/research/`](docs/research/) | Pre-build hackathon research playbook (architecture sketch superseded) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
 | [`agent.md`](agent.md) | Rules for coding agents working in this repo |
-
-Planned for the build: `backend/` (Python 3.12, FastAPI), `frontend/` (Next.js, React Flow) and `recordings/` (saved live runs).
 
 ## Known limitations
 
 - A zero opening balance describes native funds at that block. It does not prove ownership or intent.
-- No FIFO or haircut allocation. After funds mix, ChainSnitch says so instead of picking an allocation rule.
-- Internal transfers keep their direction and value, but their origin stays `unknown_balance` until exact pre-credit state is available.
-- An exchange label cannot prove a particular customer's cash-out.
-- Explorer responses are snapshots. Cross-chain swaps, token transfers, clustering and mixer analysis come after V1.
+- No FIFO or haircut allocation. After funds mix, ChainSnitch explicitly marks `mixed_funds` instead of inventing an allocation rule.
+- Internal transfers preserve direction and exact value, while opening balance stays `unknown_balance` until pre-credit state is indexed.
+- An exchange label cannot by itself prove a specific customer's cash-out.
+- Explorer responses are point-in-time snapshots. ERC-20 token decoding, clustering and mixer heuristics come after V1.

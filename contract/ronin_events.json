@@ -178,7 +178,8 @@
             "chain": 1,
             "address": "0x098b716b8aaf21512996dc57eb0615e2383e2f96",
             "label": "Ronin Bridge Exploiter",
-            "label_source": "Etherscan public label",
+            "label_source": "Etherscan public label + OFAC SDN",
+            "label_tags": ["ofac-sanctioned"],
             "role": "seed",
             "status": "done"
           }
@@ -250,8 +251,7 @@
     "case_id": "ronin-demo",
     "type": "steer",
     "data": {
-      "action": "deep_dive",
-      "node_id": "1:0x9fae13de16d34873246e48b514fc88581751533f",
+      "action": "answer",
       "question_id": "q1",
       "text": "Deep Dive 0x9fae…533f"
     }
@@ -278,9 +278,10 @@
       "args": {
         "chain": 1,
         "address": "0x9fae13de16d34873246e48b514fc88581751533f",
+        "direction": "both",
         "from_block": 14472042,
         "to_block": 14474042,
-        "sort": "asc"
+        "limit": 10
       }
     }
   },

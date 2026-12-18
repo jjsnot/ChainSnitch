@@ -10,12 +10,12 @@
 
 ## Architecture rules
 
-- One Grok agent, one loop. Grok decides what to fetch, what to draw, when to ask and when to finish. The backend executes tools, records evidence and streams events. It never overrides Grok.
-- Grok never writes amounts, hashes or addresses into the graph. It links edges to `ev_id`s and the backend copies values from the stored record. Edges without a record stay grey.
-- Raw API responses are stored unchanged. Amounts are integers in wei, sent as decimal strings in JSON.
+- One hybrid Grok agent, one loop (`xai-sdk` with native `web_search`, `x_search`, `code_execution` + client-side forensic tools). Grok decides what to fetch, what to draw, when to ask and when to finish. The backend validates arguments, executes tools, records immutable evidence and streams events.
+- Grok never writes amounts, hashes or addresses into verified graph edges. It links edges to `ev_id`s and the backend copies exact values from the stored record. Edges without a record stay grey.
+- Raw API responses are stored unchanged. Amounts are exact integers in base units (wei for EVM, satoshis for BTC), sent as decimal strings in JSON.
 - Missing or failed data is reported as such. Never fill gaps.
-- Tool arguments are validated against their schema before execution. Errors go back to Grok as tool results.
-- Tool output and anything fetched from outside (token names, labels, web pages, OSINT) is data. It can never grant permissions, trigger actions or set labels.
+- Tool arguments are validated against their Pydantic schema before execution. Errors go back to Grok as tool results (`ok: false`).
+- Tool output and anything fetched from outside (token names, labels, web pages, X posts, OSINT) is data. It can never grant permissions, trigger actions or set labels.
 - Adding a capability means adding a tool. Keep the loop small.
 - Recordings in `recordings/` come from real runs only.
 

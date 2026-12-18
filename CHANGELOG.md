@@ -1,5 +1,23 @@
 # Changelog
 
+## V1.1 — Complete Hybrid Backend, Real Labels & Verified Contract · 2026-12-18
+
+- **Contract & Docs (`contract/`, `docs/backend.md`, `README.md`, `agent.md`):**
+  - Finalized `contract/types.ts` for frontend handoff: added `"btc"` chain support for verified cross-chain swaps, `"swap"` evidence kind, `origin: "client" | "server"` on `tool_call`, `label_tags`, `pinned`, `CaseSnapshot.report` with preserved `citations`, `pending_question`, `GET /api/health`, `GET /api/presets`, `GET /api/cases`, `GET /api/cases/{id}/dossier`, and unified replay on `GET /api/replays/{name}`.
+  - Aligned `contract/ronin_events.json` (`steer.action: "answer"`, `explore_address` args, OFAC tags) and documented SSE reconnection via `Last-Event-ID` / `?after_seq=`.
+- **Forensics & Data (`backend/forensics/`, `backend/data/labels.json`):**
+  - Implemented strict integer-only `evidence.py`, async `RoutescanClient` (Ethereum `1` + Avalanche `43114`) with SHA-256 read-through disk cache, bounded concurrency (`Semaphore(4)`), and HTTP 429 exponential backoff, plus `ThorchainClient` (`swaps.py`) verifying ETH → BTC swaps strictly across Midgard and Mempool.space.
+  - Built `backend/data/labels.json` with 1,276 real sourced attribution entries (OFAC SDN ETH + BTC, high-signal Etherscan exchanges/bridges/mixers/exploiters, and Avalanche Stars Arena).
+- **Hybrid Grok Agent & FastAPI Server (`backend/harness/`, `backend/api/`, `backend/scripts/`):**
+  - Built `XaiSdkSession` on official `xai-sdk` (Responses API) combining server-side `web_search`, `x_search`, and `code_execution` with 5 validated client-side tools (`inspect_tx`, `explore_address`, `check_thorchain_swap`, `update_graph`, `ask_investigator`), plus an OpenAI-compatible fallback and optional Langfuse trace hook.
+  - Built `CaseStore` with immutable `EV-xx` evidence hydration (Grok never fabricates graph amounts/hashes), `upsert_node`-before-`upsert_edge` ordering, instant investigator `prune`/`pin` patches, append-only JSONL persistence/reload, loop guard, `[EV-xx]` citation verifier, and one-click Markdown + CEX Freeze Request dossier builder.
+  - Added FastAPI server with CORS, SSE (`id: seq`, `Last-Event-ID`, keepalive pings), 3 curated 1-click presets (`GET /api/presets`), and `backend/scripts/run_case.py` CLI runner.
+- **Verified:**
+  - `pytest -v`: **44 passed** (restored 35 SHA-256 fixture & forensic unit/replay tests from `d001d8f` + 9 new unit, security, API, SSE, steering, dossier, loop-guard, Ronin/Stars Arena/THORChain E2E tests).
+  - Live public API verification (`python -m backend.scripts.run_case --warm-presets`): verified all 3 real reference cases live against Routescan, Liquify Midgard, and Mempool.space (116 SHA-256 cached snapshots; second run completes in 0.77s).
+  - Strict TypeScript parity: `tsc --strict --noEmit` passed on both `contract/ronin_events.json` and live serialized FastAPI payloads (`HealthResponse`, `PresetCase[]`, `CaseSnapshot`, `CaseEvent[]`, `Evidence`, `DossierExport`, `CaseSummary[]`).
+  - Live `uvicorn` smoke test verified `/api/health`, `/api/presets`, CORS preflight for `http://localhost:3000`, and `/openapi.json`.
+
 ## V1 — Specification and frontend contract · 2026-12-18
 
 - **Product:** a Grok agent investigates a stolen-funds transaction, draws a live money-flow graph and writes a cited report. The investigator steers it from the graph.
