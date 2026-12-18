@@ -10,6 +10,11 @@
 
 ## 2026-12-18
 
+### Stage 6 — Free tool selection and BTC → AVAX swap verification
+- Mapped 14 previous tools to five Grok actions and assessed 10 engine modules in `docs/{other,english}/tool_research.md`. Recorded conditions for free access and alternatives.
+- Added selected public fields, provenance and request timings to `docs/contracts/btc_thor_avax.json`. Cross-checked the BTC output, THORChain swap and internal AVAX payout across indexers. This is a neutral example.
+- Verified eight successful requests in the sample, 75 matching external links across both documents and JSON parsing. No paid services or Grok calls.
+
 ### Stage 5 — Testing Strategy, Real On-Chain Benchmarks & Commit/Changelog Workflow
 - **Changes:**
   - Created full code testing and agent eval strategy (`docs/other/testing_and_evals.md` + English mirror `docs/english/testing_and_evals.md`) aligned with `docs/other/ai-agent-engineering-standard.md`.
