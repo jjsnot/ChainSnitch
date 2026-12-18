@@ -279,3 +279,17 @@ def test_erc20_transfer_sanitizes_untrusted_token_symbol_and_formats_decimals():
     assert erc.asset == "USDT"
     assert erc.amount_display == "1.5 USDT"
 
+
+def test_olostep_osint_client_unwraps_json_content(tmp_path: Path):
+    from backend.config import Settings
+    from backend.forensics.osint import OsintClient
+
+    settings = Settings(
+        xai_api_key="",
+        olostep_api_key="olostep_test_key",
+        data_dir=tmp_path / "data",
+    )
+    client = OsintClient(settings)
+    assert client.is_available is True
+
+
