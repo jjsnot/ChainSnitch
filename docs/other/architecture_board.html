@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChainSnitch — Architecture Board</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --dot: #d6dae2;
+      --surface: #ffffff;
+      --border: #e4e7ec;
+      --border-strong: #cbd2dd;
+      --ink: #111827;
+      --muted: #5b6474;
+      --subtle: #8b95a7;
+      --ui: #111827;
+      --harness: #4f46e5;
+      --engine: #059669;
+      --chain: #d97706;
+      --data: #e11d48;
+      --audit: #7c3aed;
+      --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+      --shadow-md: 0 8px 24px rgba(16, 24, 40, 0.08);
+      --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Infinite Miro Viewport */
+    #viewport {
+      position: fixed; inset: 0;
+      overflow: hidden;
+      cursor: grab;
+      background-color: var(--bg);
+    }
+    #viewport.panning { cursor: grabbing; }
+
+    #world {
+      position: absolute; top: 0; left: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Miro Frames */
+    .frame {
+      position: absolute;
+      border: 1px dashed #cdd4df;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+    }
+    .frame-label {
+      position: absolute;
+      top: -32px; left: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .frame-label span {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e9ecf2;
+      color: var(--ink);
+    }
+
+    /* SVG Connector Layer */
+    #connectors {
+      position: absolute; top: 0; left: 0;
+      width: 3200px; height: 2500px;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .edge-path {
+      fill: none;
+      stroke: #9aa3b2;
+      stroke-width: 1.75;
+      transition: stroke 0.18s, stroke-width 0.18s, opacity 0.18s;
+    }
+    .edge-path.dashed { stroke-dasharray: 5 4; }
+    .edge-path.active {
+      stroke: var(--harness);
+      stroke-width: 2.6;
+      opacity: 1 !important;
+    }
+    .edge-path.dimmed { opacity: 0.2; }
+    .edge-label-bg {
+      fill: #f6f7f9;
+      opacity: 0.92;
+    }
+    .edge-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      fill: #556070;
+      font-weight: 500;
+    }
+
+    /* Board Nodes / Cards */
+    .node {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: box-shadow 0.16s, border-color 0.16s, opacity 0.16s;
+      cursor: pointer;
+    }
+    .node:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+    .node.selected {
+      border-color: var(--harness);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16), var(--shadow-md);
+      z-index: 40;
+    }
+    .node.dimmed { opacity: 0.42; }
+
+    .node-accent { height: 3px; width: 100%; flex-shrink: 0; }
+    .accent-ui { background: var(--ui); }
+    .accent-harness { background: var(--harness); }
+    .accent-engine { background: var(--engine); }
+    .accent-chain { background: var(--chain); }
+    .accent-data { background: var(--data); }
+    .accent-audit { background: var(--audit); }
+
+    .node-head {
+      padding: 11px 14px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid #f1f3f6;
+      cursor: move;
+    }
+    .node-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f3f6;
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge.ui { background: #eef0f4; color: #111827; }
+    .badge.harness { background: #eef2ff; color: #4338ca; }
+    .badge.engine { background: #ecfdf5; color: #047857; }
+    .badge.chain { background: #fffbeb; color: #b45309; }
+    .badge.data { background: #fff1f2; color: #be123c; }
+    .badge.audit { background: #f5f3ff; color: #6d28d9; }
+
+    .node-body {
+      padding: 10px 14px 12px;
+      font-size: 12px;
+      line-height: 1.48;
+      color: var(--muted);
+      flex: 1;
+      overflow: hidden;
+    }
+    .node-body ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .node-body li {
+      position: relative;
+      padding-left: 12px;
+    }
+    .node-body li::before {
+      content: "•";
+      position: absolute; left: 0; color: var(--subtle);
+    }
+    .node-body code {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: #f3f4f6;
+      color: #1f2937;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .node-body pre {
+      font-family: var(--mono);
+      font-size: 10.8px;
+      line-height: 1.45;
+      background: #f8f9fb;
+      border: 1px solid #eceff4;
+      border-radius: 8px;
+      padding: 10px;
+      color: #1f2937;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      max-height: 380px;
+      user-select: text;
+    }
+
+    /* Tool List inside Card */
+    .tool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .tool-pill {
+      border: 1px solid #eceff4;
+      background: #fafbfc;
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+    .tool-pill .t-name {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #065f46;
+      margin-bottom: 2px;
+    }
+    .tool-pill .t-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* Markdown Doc Cards on Board */
+    .doc-card {
+      cursor: default;
+    }
+    .doc-toolbar {
+      padding: 8px 14px;
+      background: #fafbfc;
+      border-bottom: 1px solid #eceff4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .doc-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+    }
+    .dot-live { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    .dot-fallback { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+    .doc-actions { display: flex; gap: 6px; }
+    .mini-btn {
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #f3f4f6; }
+
+    .md-scroll {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+      user-select: text;
+      cursor: text;
+      font-size: 13px;
+      line-height: 1.62;
+      color: #242c3a;
+    }
+    .md-scroll h1 { font-size: 18px; margin: 0 0 10px; color: var(--ink); }
+    .md-scroll h2 { font-size: 15px; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #edf0f5; color: var(--ink); }
+    .md-scroll h3 { font-size: 13.5px; margin: 14px 0 6px; color: var(--ink); }
+    .md-scroll p { margin: 0 0 9px; }
+    .md-scroll ul, .md-scroll ol { margin: 0 0 10px 18px; }
+    .md-scroll li { margin-bottom: 4px; padding-left: 0; }
+    .md-scroll li::before { display: none; }
+    .md-scroll blockquote {
+      border-left: 3px solid var(--harness);
+      background: #f8f9fc;
+      padding: 8px 12px;
+      margin: 10px 0;
+      border-radius: 0 6px 6px 0;
+      color: #374151;
+    }
+    .md-scroll code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: #f1f3f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .md-scroll pre {
+      background: #f8f9fb;
+      border: 1px solid #e5e7eb;
+      padding: 10px 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 10px 0;
+      max-height: none;
+    }
+    .md-scroll pre code { background: none; padding: 0; }
+    .md-scroll table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 12px;
+    }
+    .md-scroll th, .md-scroll td {
+      border: 1px solid #e5e7eb;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .md-scroll th { background: #f8f9fb; font-weight: 700; }
+    .md-scroll hr { border: 0; border-top: 1px solid #e5e7eb; margin: 14px 0; }
+
+    /* Top Minimal Floating Toolbar */
+    #topbar {
+      position: fixed;
+      top: 14px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-md);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100vw - 28px);
+      overflow-x: auto;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 7px;
+      padding: 0 10px 0 6px;
+      border-right: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .brand-dot {
+      width: 9px; height: 9px; border-radius: 3px;
+      background: var(--ink);
+    }
+    .nav-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, color 0.14s;
+    }
+    .nav-btn:hover { background: #f1f3f6; color: var(--ink); }
+    .nav-btn.active { background: var(--ink); color: #fff; }
+
+    .lang-toggle {
+      display: flex;
+      background: #f1f3f6;
+      border-radius: 8px;
+      padding: 2px;
+      margin-left: 4px;
+      border-left: 1px solid transparent;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .lang-btn.active { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    /* Bottom-Right Zoom Pill */
+    #zoombar {
+      position: fixed;
+      right: 16px; bottom: 16px;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .zoom-btn {
+      border: 0;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 6px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .zoom-btn:hover { background: #f1f3f6; }
+
+    /* Bottom-Left Hint Pill */
+    #hintbar {
+      position: fixed;
+      left: 16px; bottom: 16px;
+      z-index: 90;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      gap: 12px;
+    }
+    #hintbar kbd {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      background: #eef0f4;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* Right Minimalist Inspector / Reader Drawer */
+    #drawer {
+      position: fixed;
+      top: 72px; right: 16px; bottom: 64px;
+      width: 440px;
+      max-width: calc(100vw - 32px);
+      z-index: 110;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      overflow: hidden;
+    }
+    #drawer.open { transform: translateX(0); }
+    #drawer.wide { width: 720px; }
+    .drawer-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef0f4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .drawer-title { font-size: 14px; font-weight: 700; }
+    .drawer-close {
+      border: 1px solid var(--border);
+      background: #fff;
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .drawer-close:hover { background: #f3f4f6; color: var(--ink); }
+    #drawer-content {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      user-select: text;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #27303f;
+    }
+    .kv-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .kv-item {
+      border: 1px solid #eceff4;
+      background: #fafbfc;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kv-label {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--subtle);
+      margin-bottom: 4px;
+    }
+    .kv-val { font-size: 12.5px; color: var(--ink); line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Top Navigation Bar -->
+  <div id="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>ChainSnitch</span>
+    </div>
+    <button class="nav-btn active" data-frame="f_arch">01 Architecture</button>
+    <button class="nav-btn" data-frame="f_flow">02 User ↔ Engine</button>
+    <button class="nav-btn" data-frame="f_harness">03 Zero-Hallucination & Tools</button>
+    <button class="nav-btn" data-frame="f_plan">04 6h Plan & Demo</button>
+    <button class="nav-btn" data-frame="f_docs">05 Live .md Docs</button>
+    <div class="lang-toggle" title="Switch language & .md folder">
+      <button class="lang-btn active" data-lang="ua">UA</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+    </div>
+  </div>
+
+  <!-- Infinite Whiteboard Viewport -->
+  <div id="viewport">
+    <div id="world">
+      <svg id="connectors"></svg>
+      <!-- Frames & Nodes rendered cleanly via JS -->
+    </div>
+  </div>
+
+  <!-- Right Slide-over Inspector / Markdown Reader -->
+  <aside id="drawer">
+    <div class="drawer-head">
+      <div class="drawer-title" id="drawer-title">Details</div>
+      <button class="drawer-close" id="drawer-close" title="Close">✕</button>
+    </div>
+    <div id="drawer-content"></div>
+  </aside>
+
+  <!-- Hints -->
+  <div id="hintbar">
+    <span><kbd>Drag</kbd> Pan</span>
+    <span><kbd>Wheel</kbd> Zoom</span>
+    <span><kbd>Drag header</kbd> Move card</span>
+    <span><kbd>Click card</kbd> Inspect</span>
+  </div>
+
+  <!-- Zoom Controls -->
+  <div id="zoombar">
+    <button class="zoom-btn" id="btn-out">−</button>
+    <button class="zoom-btn" id="btn-zoom">100%</button>
+    <button class="zoom-btn" id="btn-in">+</button>
+    <button class="zoom-btn" id="btn-fit">Fit All</button>
+  </div>
+
+  <!-- Hidden file input for manual .md loading in file:// mode -->
+  <input type="file" id="md-picker" accept=".md,.txt" style="display:none" />
+
+  <script>
+    /* ======================== BOARD STATE ======================== */
+    let lang = 'ua';
+    let scale = 0.78;
+    let panX = 36;
+    let panY = 74;
+    let selectedNodeId = null;
+
+    const viewport = document.getElementById('viewport');
+    const world = document.getElementById('world');
+    const svg = document.getElementById('connectors');
+    const drawer = document.getElementById('drawer');
+    const drawerTitle = document.getElementById('drawer-title');
+    const drawerContent = document.getElementById('drawer-content');
+    const btnZoom = document.getElementById('btn-zoom');
+    const mdPicker = document.getElementById('md-picker');
+
+    /* ======================== FRAMES ======================== */
+    const FRAMES = [
+      { id: 'f_arch',    num: '01', ua: 'SYSTEM ARCHITECTURE · РОБОЧА ВЕРСІЯ', en: 'SYSTEM ARCHITECTURE · WINNING VERSION', x: 60,   y: 60,   w: 1520, h: 780 },
+      { id: 'f_flow',    num: '02', ua: 'ВІД ЛИЦЯ ЮЗЕРА ↔ ПІД КАПОТОМ',        en: 'USER EXPERIENCE ↔ UNDER THE HOOD',      x: 60,   y: 920,  w: 1520, h: 520 },
+      { id: 'f_harness', num: '03', ua: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', en: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', x: 1680, y: 60,   w: 1120, h: 780 },
+      { id: 'f_plan',    num: '04', ua: '6-ГОДИННИЙ ПЛАН & ВАРІАНТИ ДЕМО',     en: '6-HOUR BUILD PLAN & DEMO VARIANTS',     x: 1680, y: 920,  w: 1120, h: 520 },
+      { id: 'f_docs',    num: '05', ua: 'ЖИВІ MARKDOWN-ФАЙЛИ З РЕПО (DOCS/)',  en: 'LIVE MARKDOWN DOCS FROM REPO (DOCS/)',  x: 60,   y: 1520, w: 2740, h: 760 }
+    ];
+
+    /* ======================== NODES ======================== */
+    const NODES = [
+      // --- FRAME 1: SYSTEM ARCHITECTURE ---
+      {
+        id: 'n_gui', x: 100, y: 145, w: 280, h: 190, accent: 'ui', badge: 'FRONTEND',
+        title: { ua: 'Investigator GUI (Next.js)', en: 'Investigator GUI (Next.js)' },
+        bullets: {
+          ua: [
+            '<code>@xyflow/react</code> (React Flow) + Elkjs',
+            '3-панельний workspace: Feed · Graph · Inspector',
+            'Живий стрім вузлів кожні 1–2 сек (SSE)',
+            'Timeline Scrubber + 3 Hero Cases в 1 клік'
+          ],
+          en: [
+            '<code>@xyflow/react</code> (React Flow) + Elkjs',
+            '3-panel workspace: Feed · Graph · Inspector',
+            'Live node streaming every 1–2s (SSE)',
+            'Timeline Scrubber + 3 1-click Hero Cases'
+          ]
+        },
+        details: {
+          stack: 'Next.js 15 (App Router), TypeScript, Tailwind CSS, @xyflow/react, elkjs',
+          role: 'Replaces linear terminal chat with a live spatial investigation canvas where every wallet, bridge, mixer, and CEX off-ramp renders visually with provenance badges.',
+          contract: 'Subscribes to GET /api/cases/{id}/stream (SSE) and sends commands via POST /api/cases/{id}/steer.'
+        }
+      },
+      {
+        id: 'n_steer', x: 100, y: 375, w: 280, h: 170, accent: 'ui', badge: 'HUMAN-IN-LOOP',
+        title: { ua: 'Spatial Steering (Клік по вузлу)', en: 'Spatial Steering (Node Click)' },
+        bullets: {
+          ua: [
+            '<code>Deep-Dive Branch</code> — пріоритет гілки',
+            '<code>Resolve Bridge</code> — пробити інший чейн',
+            '<code>Score Mixer</code> — Tornado Cash евристики',
+            '<code>Run OSINT</code> / <code>Prune Sink</code>'
+          ],
+          en: [
+            '<code>Deep-Dive Branch</code> — prioritize node',
+            '<code>Resolve Bridge</code> — trace target chain',
+            '<code>Score Mixer</code> — Tornado Cash heuristics',
+            '<code>Run OSINT</code> / <code>Prune Sink</code>'
+          ]
+        },
+        details: {
+          stack: 'NodeInspector.tsx → POST /api/cases/{id}/steer',
+          role: 'Human investigator clicks directly on any node in the graph to redirect the agent loop, prune exchange noise, or trigger targeted OSINT/demixing without typing hex addresses.',
+          contract: '{ "action": "deep_dive" | "resolve_bridge" | "score_mixer" | "osint" | "prune", "node_id": "0x..." }'
+        }
+      },
+      {
+        id: 'n_dossier', x: 100, y: 585, w: 280, h: 165, accent: 'audit', badge: 'OUTPUT',
+        title: { ua: 'Court-Ready Case Dossier', en: 'Court-Ready Case Dossier' },
+        bullets: {
+          ua: [
+            'Експорт у <code>PDF / Markdown / JSON</code>',
+            'Хронологія з клікабельними tx hashes',
+            'Шаблон <code>CEX Emergency Freeze Request</code>',
+            'Посилання на <code>Langfuse Audit Trail</code>'
+          ],
+          en: [
+            'Export to <code>PDF / Markdown / JSON</code>',
+            'Chronological table with clickable tx proofs',
+            'Pre-filled <code>CEX Emergency Freeze Request</code>',
+            'Direct <code>Langfuse Audit Trail</code> link'
+          ]
+        },
+        details: {
+          stack: 'backend/dossier/generator.py + DossierModal.tsx',
+          role: 'Turns the verified EvidenceGraph into an actionable legal/compliance artifact ready for law enforcement or exchange freeze desks.',
+          contract: 'Every sentence citing [EV-XX] is validated by Citation Verifier against real on-chain records.'
+        }
+      },
+      {
+        id: 'n_api', x: 455, y: 145, w: 265, h: 165, accent: 'harness', badge: 'BACKEND',
+        title: { ua: 'FastAPI + SSE Event Bus', en: 'FastAPI + SSE Event Bus' },
+        bullets: {
+          ua: [
+            '<code>POST /api/cases</code> — запуск розслідування',
+            '<code>GET /stream</code> — живі <code>graph_patch</code>',
+            '<code>POST /steer</code> — черга команд юзера',
+            '<code>GET /dossier</code> — генерація досьє'
+          ],
+          en: [
+            '<code>POST /api/cases</code> — start case',
+            '<code>GET /stream</code> — live <code>graph_patch</code>',
+            '<code>POST /steer</code> — human interrupt queue',
+            '<code>GET /dossier</code> — compile dossier'
+          ]
+        },
+        details: {
+          stack: 'Python 3.12, FastAPI, asyncio, Pydantic v2, Server-Sent Events',
+          role: 'Orchestrates async agent runs and streams granular step_log, graph_patch, and hypothesis_added events to the UI with zero polling.',
+          contract: 'SSE event types: step_log | graph_patch | hypothesis_added | status_change | dossier_ready'
+        }
+      },
+      {
+        id: 'n_harness', x: 455, y: 345, w: 265, h: 220, accent: 'harness', badge: 'GROK + ANY LLM',
+        title: { ua: 'Agent Harness (Pluggable Brain)', en: 'Agent Harness (Pluggable Brain)' },
+        bullets: {
+          ua: [
+            '<strong>Дефолт (v1):</strong> Grok API (Fast + Reasoning)',
+            '<strong>Будь-які API:</strong> <code>LLMProvider</code> (OpenAI/Claude/Gemini/OpenRouter)',
+            '<strong>v2-ready:</strong> <code>AgentBrain</code> + MCP → підключення <code>Codex / Claude Code / Antigravity</code> як main',
+            'Працює поверх стислого стану (&lt;2k токенів)',
+            'Авто-зупинка на CEX / DEX liquidity sinks'
+          ],
+          en: [
+            '<strong>Default (v1):</strong> Grok API (Fast + Reasoning)',
+            '<strong>Any API Model:</strong> <code>LLMProvider</code> (OpenAI/Claude/Gemini/OpenRouter)',
+            '<strong>v2-ready:</strong> <code>AgentBrain</code> + MCP → plug in <code>Codex / Claude Code / Antigravity</code> as main',
+            'Operates on compact semantic state (&lt;2k tokens)',
+            'Auto-halts on CEX / DEX liquidity sinks'
+          ]
+        },
+        details: {
+          stack: 'v1: LLMProvider (Grok default + any OpenAI/Anthropic/Gemini/OpenRouter API) | v2: ExternalAgentBrain via MCP (Codex, Claude Code, Antigravity) + Multi-Agent Swarm (Coordinator + ChainTracer / BridgeMixer / OSINT / Skeptic sub-agents)',
+          role: 'Strictly decouples the Agent Brain from the Deterministic Forensics Engine & EvidenceGraph. Because all state lives in the shared SQLite EvidenceGraph (not private chat history) with actor_id on every GraphPatch/SSE event, scaling to parallel specialist sub-agents or plugging in external coding agents requires zero rewrite.',
+          contract: 'AgentBrain protocol + GraphPatch(actor_id="lead_agent" | "tracer_avax" | "osint_agent" | "skeptic")'
+        }
+      },
+      {
+        id: 'n_verifier', x: 455, y: 595, w: 265, h: 155, accent: 'audit', badge: 'OBSERVABILITY',
+        title: { ua: 'Citation Verifier + Langfuse', en: 'Citation Verifier + Langfuse' },
+        bullets: {
+          ua: [
+            'Перевіряє 100% посилань <code>[EV-XX]</code>',
+            'Підставляє точні хеші й суми з БД',
+            '<code>@observe()</code> на кожному кроці агента',
+            'Судовий <code>Chain of Custody</code> трейс'
+          ],
+          en: [
+            'Validates 100% of <code>[EV-XX]</code> citations',
+            'Hydrates verified tx hashes & amounts',
+            '<code>@observe()</code> on every agent & tool call',
+            'Court-auditable <code>Chain of Custody</code>'
+          ]
+        },
+        details: {
+          stack: 'backend/harness/verifier.py + Langfuse Python SDK (Hackathon Sponsor)',
+          role: 'Eliminates LLM hallucinations by rejecting any uncited claim and logs the full decision lineage in Langfuse.',
+          contract: 'Every tool call, prompt, token count, and verified EvidenceRecord is linked to a Langfuse trace URL.'
+        }
+      },
+      {
+        id: 'n_engine', x: 795, y: 145, w: 295, h: 245, accent: 'engine', badge: 'PYTHON CORE',
+        title: { ua: 'Deterministic Forensics Engine', en: 'Deterministic Forensics Engine' },
+        bullets: {
+          ua: [
+            'Єдиний компонент, що мутує граф фактів',
+            '<strong>DeFi Semantic Units</strong> (AMLGuard): згортає DEX/мости',
+            '<strong>Taint Engine:</strong> FIFO / Haircut + Peeling Chains',
+            '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
+            '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
+            '<strong>Auto-Sink Pruning:</strong> зупинка на біржах (&gt;5k tx)'
+          ],
+          en: [
+            'Sole component allowed to mutate graph truth',
+            '<strong>DeFi Semantic Units</strong> (AMLGuard): unpack DEX/bridge',
+            '<strong>Taint Engine:</strong> FIFO / Haircut + Peeling Chains',
+            '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
+            '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
+            '<strong>Auto-Sink Pruning:</strong> auto-halt on high-vol sinks'
+          ]
+        },
+        details: {
+          stack: 'Python 3.12, httpx (async), deterministic algorithms',
+          role: 'Executes 10 verifiable forensic tools, converts noisy raw blockchain logs into compact semantic units, and mints immutable EvidenceRecords.',
+          contract: 'Always returns structured EvidenceRecords + GraphPatch; zero free-form guesses.'
+        }
+      },
+      {
+        id: 'n_graph', x: 795, y: 430, w: 295, h: 320, accent: 'engine', badge: 'SQLITE WAL',
+        title: { ua: 'EvidenceGraph + Speed Cache', en: 'EvidenceGraph + Speed Cache' },
+        bullets: {
+          ua: [
+            '<strong>Table 1 · <code>cases</code>:</strong> вузли, ребра, <code>EV-ID</code>, гіпотези',
+            '<strong>Table 2 · <code>attribution_tags</code>:</strong> локальний індекс &lt;1ms',
+            '<strong>Table 3 · <code>api_cache</code>:</strong> read-through кеш API',
+            'Повна страховка від 429 rate-limit і Wi-Fi',
+            'Self-hosted: 100% суверенітет даних (B2G)'
+          ],
+          en: [
+            '<strong>Table 1 · <code>cases</code>:</strong> nodes, edges, <code>EV-ID</code>, hypotheses',
+            '<strong>Table 2 · <code>attribution_tags</code>:</strong> &lt;1ms local index',
+            '<strong>Table 3 · <code>api_cache</code>:</strong> read-through API cache',
+            'Bulletproof against 429 rate limits & venue Wi-Fi',
+            'Self-hosted: 100% data sovereignty (B2G)'
+          ]
+        },
+        details: {
+          stack: 'SQLite (WAL mode) — single portable file backend/data/chainsnitch.db',
+          role: 'Stores verified investigation state, local attribution database, and cached explorer responses so Hero Cases run reliably even on congested hackathon Wi-Fi.',
+          contract: 'Schema: Node(id, chain, entity, risk, taint, status), Edge(ev_id, src, dst, asset, amount, kind, confidence).'
+        }
+      },
+      {
+        id: 'n_chains', x: 1170, y: 135, w: 350, h: 140, accent: 'chain', badge: 'MULTI-CHAIN',
+        title: { ua: 'Multi-Chain Fetchers (ETH / AVAX / BTC)', en: 'Multi-Chain Fetchers (ETH / AVAX / BTC)' },
+        bullets: {
+          ua: [
+            '<strong>ETH / ARB / BASE:</strong> Etherscan API V2 (free)',
+            '<strong>Avalanche C-Chain (Team1!):</strong> Routescan / AvaCloud',
+            '<strong>Bitcoin (UTXO):</strong> <code>mempool.space/api</code>'
+          ],
+          en: [
+            '<strong>ETH / ARB / BASE:</strong> Etherscan API V2 (free)',
+            '<strong>Avalanche C-Chain (Team1!):</strong> Routescan / AvaCloud',
+            '<strong>Bitcoin (UTXO):</strong> <code>mempool.space/api</code>'
+          ]
+        },
+        details: {
+          stack: 'Etherscan V2, Routescan Snowtrace API (free for AVAX 43114), Mempool.space API',
+          role: 'Unified async chain adapter normalizing EVM and UTXO transfers into a single Transfer model.',
+          contract: 'Note: Etherscan V2 free tier excludes Avalanche (43114), so Routescan/AvaCloud is used specifically for Team1 Avalanche support.'
+        }
+      },
+      {
+        id: 'n_bridges', x: 1170, y: 305, w: 350, h: 145, accent: 'chain', badge: 'CROSS-CHAIN',
+        title: { ua: 'Cross-Chain & Mixer Resolvers', en: 'Cross-Chain & Mixer Resolvers' },
+        bullets: {
+          ua: [
+            '<strong>THORChain Midgard API:</strong> нативні ETH ↔ BTC ↔ AVAX',
+            '<strong>Wormholescan & LayerZero Scan:</strong> EVM мости',
+            '<strong>Tornado Cash Logs:</strong> пули 0.1 / 1 / 10 / 100 ETH'
+          ],
+          en: [
+            '<strong>THORChain Midgard API:</strong> native ETH ↔ BTC ↔ AVAX',
+            '<strong>Wormholescan & LayerZero Scan:</strong> EVM bridges',
+            '<strong>Tornado Cash Logs:</strong> 0.1 / 1 / 10 / 100 ETH pools'
+          ]
+        },
+        details: {
+          stack: 'THORChain Midgard (/v2/actions?txid=...), Wormholescan API, LayerZero Scan, LI.FI status',
+          role: 'Implements ABCTracer-style cross-chain leg correlation and Tornado Cash probabilistic exit scoring.',
+          contract: 'Links inbound Chain A deposit directly to outbound Chain B recipient with exact fee/time delta.'
+        }
+      },
+      {
+        id: 'n_tags', x: 1170, y: 480, w: 350, h: 135, accent: 'data', badge: 'VIENNA OSS',
+        title: { ua: 'GraphSense TagPacks + OFAC SDN', en: 'GraphSense TagPacks + OFAC SDN' },
+        bullets: {
+          ua: [
+            '<code>graphsense-tagpacks</code> (Відень / ABC Research)',
+            '<code>OFAC SDN</code> санкційні гаманці (Tornado, Lazarus)',
+            '<code>etherscan-labels</code> (біржі, мости, роутери)'
+          ],
+          en: [
+            '<code>graphsense-tagpacks</code> (Vienna / ABC Research)',
+            '<code>OFAC SDN</code> sanctioned wallets (Tornado, Lazarus)',
+            '<code>etherscan-labels</code> (CEXs, bridges, routers)'
+          ]
+        },
+        details: {
+          stack: 'Open-source YAML/JSON ingested into SQLite at setup',
+          role: 'Provides open, provenance-backed attribution without paying $100k/yr for Chainalysis.',
+          contract: 'Every label carries source_uri and category (exchange, mixer, sanctioned, bridge, exploiter).'
+        }
+      },
+      {
+        id: 'n_osint', x: 1170, y: 645, w: 350, h: 115, accent: 'data', badge: 'SPONSOR OSINT',
+        title: { ua: 'Off-Chain OSINT (Olostep / Apify)', en: 'Off-Chain OSINT (Olostep / Apify)' },
+        bullets: {
+          ua: [
+            'Пошук адрес у X/Twitter, Chainabuse, GitHub, ENS',
+            'Поєднує ончейн-слід із реальним вебом (як ZachXBT)'
+          ],
+          en: [
+            'Checks X/Twitter, Chainabuse, GitHub, ENS mentions',
+            'Fuses on-chain trail with real-world web intel (ZachXBT-style)'
+          ]
+        },
+        details: {
+          stack: 'Olostep API or Apify Actors (Hackathon Sponsors)',
+          role: 'Enriches high-interest suspect wallets with off-chain reports, scam threads, and public identity clues.',
+          contract: 'Returns cleaned markdown snippets + verified source URLs attached to the node.'
+        }
+      },
+
+      // --- FRAME 2: USER EXPERIENCE <-> UNDER THE HOOD ---
+      {
+        id: 'u1', x: 100, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 01',
+        title: { ua: 'Вхід: TX Hash або Hero Case', en: 'Entry: TX Hash or Hero Case' },
+        bullets: {
+          ua: [
+            'Вставляє tx hash, адресу або текст',
+            'Або тисне 1 із 3 готових Hero Cases',
+            'Обирає <code>Autonomous</code> або <code>Co-Pilot</code>'
+          ],
+          en: [
+            'Pastes tx hash, address, or text brief',
+            'Or clicks 1 of 3 ready Hero Cases',
+            'Picks <code>Autonomous</code> or <code>Co-Pilot</code>'
+          ]
+        }
+      },
+      {
+        id: 'u2', x: 395, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 02',
+        title: { ua: 'Живий граф оживає на очах', en: 'Live Graph Streams In' },
+        bullets: {
+          ua: [
+            'Зліва: живі кроки думок Grok',
+            'По центру: з’являються вузли й суми',
+            'DEX-свопи згорнуті в чисті картки'
+          ],
+          en: [
+            'Left: live Grok reasoning steps',
+            'Center: nodes & flows draw live',
+            'DEX swaps collapsed into clean cards'
+          ]
+        }
+      },
+      {
+        id: 'u3', x: 690, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 03',
+        title: { ua: 'Кросчейн, Міксери, Алерти', en: 'Cross-Chain, Mixers & Alerts' },
+        bullets: {
+          ua: [
+            'Бачить стрибок ETH → AVAX / BTC',
+            'Червоні бейджі OFAC / Tornado Cash',
+            'Пунктирні гіпотези виходів (82%)'
+          ],
+          en: [
+            'Sees ETH → AVAX / BTC jump live',
+            'Red OFAC / Tornado Cash badges',
+            'Dashed mixer exit hypotheses (82%)'
+          ]
+        }
+      },
+      {
+        id: 'u4', x: 985, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 04',
+        title: { ua: 'Клік по вузлу = Керування', en: 'Click Node = Spatial Steer' },
+        bullets: {
+          ua: [
+            'Відкривається правий Inspector',
+            'Тисне <code>Deep-Dive</code> / <code>OSINT</code> / <code>Prune</code>',
+            'Агент миттєво перемикає фокус'
+          ],
+          en: [
+            'Right Inspector drawer opens',
+            'Clicks <code>Deep-Dive</code> / <code>OSINT</code> / <code>Prune</code>',
+            'Agent pivots immediately on canvas'
+          ]
+        }
+      },
+      {
+        id: 'u5', x: 1280, y: 1000, w: 255, h: 165, accent: 'audit', badge: 'USER · 05',
+        title: { ua: 'Експорт Досьє + Freeze', en: 'Export Dossier + Freeze' },
+        bullets: {
+          ua: [
+            'Тисне <code>Export Case Dossier</code>',
+            'Отримує PDF/MD з клікабельними tx',
+            'Готовий лист-запит на заморозку CEX'
+          ],
+          en: [
+            'Clicks <code>Export Case Dossier</code>',
+            'Gets PDF/MD with clickable tx proofs',
+            'Ready CEX Emergency Freeze letter'
+          ]
+        }
+      },
+      // Bottom Swimlane (Under the Hood)
+      {
+        id: 'b1', x: 100, y: 1225, w: 255, h: 175, accent: 'engine', badge: 'ENGINE · 01',
+        title: { ua: 'Intake + Seed + TagPacks', en: 'Intake + Seed + TagPacks' },
+        bullets: {
+          ua: [
+            'Regex визначає чейн (ETH/AVAX/BTC)',
+            'Тягне seed tx (+ перевірка SQLite кешу)',
+            'Миттєвий матч у <code>attribution_tags</code>'
+          ],
+          en: [
+            'Regex detects chain (ETH/AVAX/BTC)',
+            'Fetches seed tx (+ SQLite cache check)',
+            'Instant match in <code>attribution_tags</code>'
+          ]
+        }
+      },
+      {
+        id: 'b2', x: 395, y: 1225, w: 255, h: 175, accent: 'harness', badge: 'ENGINE · 02',
+        title: { ua: 'Grok Loop + Semantic DSU', en: 'Grok Loop + Semantic DSU' },
+        bullets: {
+          ua: [
+            'Grok Fast обирає вузол із Frontier Queue',
+            'Python рахує FIFO taint & peeling chain',
+            'Стрімить <code>EV-xx</code> патч через SSE'
+          ],
+          en: [
+            'Grok Fast picks top Frontier node',
+            'Python computes FIFO taint & peeling',
+            'Streams <code>EV-xx</code> patch via SSE'
+          ]
+        }
+      },
+      {
+        id: 'b3', x: 690, y: 1225, w: 255, h: 175, accent: 'chain', badge: 'ENGINE · 03',
+        title: { ua: 'Midgard + Tornado Scorer', en: 'Midgard + Tornado Scorer' },
+        bullets: {
+          ua: [
+            'THORChain Midgard / Wormhole матчинг',
+            'Mixer Scorer: Δt + gas + relayer + FIFO',
+            'Auto-Sink Pruning гальмує на CEX/DEX'
+          ],
+          en: [
+            'THORChain Midgard / Wormhole match',
+            'Mixer Scorer: Δt + gas + relayer + FIFO',
+            'Auto-Sink Pruning halts on CEX/DEX'
+          ]
+        }
+      },
+      {
+        id: 'b4', x: 985, y: 1225, w: 255, h: 175, accent: 'data', badge: 'ENGINE · 04',
+        title: { ua: 'Interrupt Queue + OSINT', en: 'Interrupt Queue + OSINT' },
+        bullets: {
+          ua: [
+            '<code>/steer</code> вклинюється в цикл агента',
+            'Olostep/Apify шукає адресу у вебі',
+            'Нові докази додаються в граф наживо'
+          ],
+          en: [
+            '<code>/steer</code> preempts agent frontier',
+            'Olostep/Apify scrapes web mentions',
+            'New evidence patches graph live'
+          ]
+        }
+      },
+      {
+        id: 'b5', x: 1280, y: 1225, w: 255, h: 175, accent: 'audit', badge: 'ENGINE · 05',
+        title: { ua: 'Citation Verifier + Langfuse', en: 'Citation Verifier + Langfuse' },
+        bullets: {
+          ua: [
+            'Grok Reasoning пише summary по <code>[EV-xx]</code>',
+            'Verifier перевіряє кожен ID у SQLite',
+            'Прикріплює Langfuse Trace URL'
+          ],
+          en: [
+            'Grok Reasoning writes summary via <code>[EV-xx]</code>',
+            'Verifier asserts every ID in SQLite',
+            'Attaches Langfuse Trace URL'
+          ]
+        }
+      },
+
+      // --- FRAME 3: ZERO-HALLUCINATION & 10 TOOLS ---
+      {
+        id: 'z1', x: 1720, y: 135, w: 315, h: 165, accent: 'engine', badge: 'STEP 1 · TRUTH',
+        title: { ua: '1. Python карбує EV-ID', en: '1. Python Mints EV-IDs' },
+        bullets: {
+          ua: [
+            'Сирі API проходять тільки через Python',
+            'Кожна tx отримує незмінний <code>EV-01..N</code>',
+            'LLM не має доступу на запис у граф'
+          ],
+          en: [
+            'Raw APIs pass exclusively via Python',
+            'Every tx gets immutable <code>EV-01..N</code>',
+            'LLM has zero write access to graph'
+          ]
+        }
+      },
+      {
+        id: 'z2', x: 2085, y: 135, w: 315, h: 165, accent: 'harness', badge: 'STEP 2 · REASON',
+        title: { ua: '2. Grok бачить стислий стан', en: '2. Grok Sees Compact State' },
+        bullets: {
+          ua: [
+            'Замість 50k JSON — &lt;2k Semantic Graph',
+            'Викликає 10 тулів за пріоритетом taint',
+            'У тексті цитує лише <code>[EV-04]</code>'
+          ],
+          en: [
+            'Instead of 50k JSON — &lt;2k Semantic Graph',
+            'Invokes 10 tools ranked by taint share',
+            'Cites only <code>[EV-04]</code> in reasoning'
+          ]
+        }
+      },
+      {
+        id: 'z3', x: 2450, y: 135, w: 310, h: 165, accent: 'audit', badge: 'STEP 3 · VERIFY',
+        title: { ua: '3. Verifier підставляє факти', en: '3. Verifier Hydrates Facts' },
+        bullets: {
+          ua: [
+            'Перевіряє, що всі <code>[EV-XX]</code> реальні',
+            'Авто-підставляє точні хеші й посилання',
+            '<strong>0 галюцинацій</strong> гарантовано кодом'
+          ],
+          en: [
+            'Asserts every <code>[EV-XX]</code> exists in DB',
+            'Auto-hydrates exact hashes & links',
+            '<strong>Zero hallucinations</strong> enforced in code'
+          ]
+        }
+      },
+      {
+        id: 'n_tools10', x: 1720, y: 345, w: 540, h: 455, accent: 'engine', badge: '10 TOOLS',
+        title: { ua: '10 детермінованих форензик-тулів', en: '10 Deterministic Forensic Tools' },
+        customHtml: () => {
+          const items = [
+            ['1. fetch_transfers', 'ETH/ARB/BASE + AVAX (Routescan) + BTC'],
+            ['2. unpack_defi_semantics', 'AMLGuard DSU: Swap / Bridge / Mixer'],
+            ['3. resolve_crosschain_hop', 'THORChain Midgard / Wormhole / LayerZero'],
+            ['4. propagate_taint', 'FIFO / Haircut math + Peeling Chains'],
+            ['5. cluster_wallets', 'Gas-funder link + CEX deposit + UTXO CIOH'],
+            ['6. score_mixer_exits', 'Tornado Δt + Gas Price + Relayer + FIFO'],
+            ['7. lookup_attribution', 'SQLite: GraphSense TagPacks + OFAC (<1ms)'],
+            ['8. osint_investigate', 'Olostep / Apify: X, Chainabuse, ENS, GitHub'],
+            ['9. prune_or_tag_node', 'Auto-halt on CEX / DEX liquidity sinks'],
+            ['10. compile_case_dossier', 'Dossier + Freeze Request + Langfuse URL']
+          ];
+          return `<div class="tool-grid">${items.map(([n,d]) => `<div class="tool-pill"><div class="t-name">${n}</div><div class="t-desc">${d}</div></div>`).join('')}</div>`;
+        }
+      },
+      {
+        id: 'n_schema', x: 2295, y: 345, w: 465, h: 455, accent: 'harness', badge: 'JSON CONTRACT',
+        title: { ua: 'EvidenceGraph + SSE Contract', en: 'EvidenceGraph + SSE Contract' },
+        customHtml: () => `<pre>{
+  "case_id": "cs_98f2a1",
+  "nodes": [{
+    "id": "eth:0x7a1...c9",
+    "chain": "ethereum | avalanche | bitcoin",
+    "entity": "Tornado Cash 10 ETH",
+    "source": "GraphSense TagPack / OFAC",
+    "risk": "critical | high | sink | neutral",
+    "taint_pct": 94.2,
+    "status": "frontier | expanded | pruned_sink",
+    "actor_id": "lead_agent" // v2: tracer | osint | skeptic
+  }],
+  "edges": [{
+    "ev_id": "EV-04",
+    "tx_hash": "0x9f2e...81b",
+    "from": "eth:0x7a1...c9",
+    "to": "avax:0x4b0...22",
+    "kind": "transfer | swap | bridge | mixer_prob",
+    "asset": "USDC",
+    "amount": 162400.0,
+    "confidence": 0.96,
+    "timestamp": 1734520800
+  }],
+  "hypotheses": [{
+    "text": "Cash-out via Binance Hot Wallet [EV-09]",
+    "confidence": 0.91,
+    "evidence_ids": ["EV-04", "EV-09"]
+  }]
+}</pre>`
+      },
+
+      // --- FRAME 4: 6-HOUR BUILD PLAN & DEMO VARIANTS ---
+      {
+        id: 'n_sprint', x: 1720, y: 1000, w: 540, h: 400, accent: 'chain', badge: '12:00–18:00',
+        title: { ua: '6-годинний спринт (2 розробники + Grok Build)', en: '6-Hour Build Sprint (2 Devs + Grok Build)' },
+        bullets: {
+          ua: [
+            '<strong>12:00–12:45 · Contract Lock:</strong> фіксуємо JSON-схему. Dev A: SQLite TagPacks/OFAC + фетчери (ETH/AVAX/THORChain). Dev B: Next.js + React Flow на мок-SSE.',
+            '<strong>12:45–14:30 · Core Loop + Canvas:</strong> Dev A: Grok Harness + 6 тулів + SSE. Dev B: кастомні вузли, AgentFeed, клікабельний Inspector.',
+            '<strong>14:30–15:30 · MVP INTEGRATION:</strong> зшиваємо бек + фронт. О 15:30 Hero Case уже реально біжить на Grok API!',
+            '<strong>15:30–17:00 · Prize Polish:</strong> Dev A: Tornado Scorer + Olostep OSINT + Langfuse + Dossier/Freeze. Dev B: Spatial Steering кнопки + Timeline + DossierModal.',
+            '<strong>17:00–17:30 · Cache Warmup:</strong> проганяємо 3 Hero Cases → SQLite кеш повний (0 ризику 429 на демо).',
+            '<strong>17:30–18:00 · Code Freeze + 3 репетиції</strong> 2-хвилинного демо з таймером.'
+          ],
+          en: [
+            '<strong>12:00–12:45 · Contract Lock:</strong> freeze JSON schema. Dev A: SQLite TagPacks/OFAC + ETH/AVAX/THORChain fetchers. Dev B: Next.js + React Flow on mock SSE.',
+            '<strong>12:45–14:30 · Core Loop + Canvas:</strong> Dev A: Grok Harness + 6 core tools + SSE. Dev B: custom nodes, AgentFeed, clickable Inspector.',
+            '<strong>14:30–15:30 · MVP INTEGRATION:</strong> wire real backend + frontend. Hero Case runs live on Grok API by 15:30!',
+            '<strong>15:30–17:00 · Prize Polish:</strong> Dev A: Tornado Scorer + Olostep OSINT + Langfuse + Dossier/Freeze. Dev B: Spatial Steering + Timeline + DossierModal.',
+            '<strong>17:00–17:30 · Cache Warmup:</strong> run all 3 Hero Cases so SQLite cache is warm (zero 429 risk during judging).',
+            '<strong>17:30–18:00 · Code Freeze + 3 timed rehearsals</strong> of the 2-minute live demo.'
+          ]
+        }
+      },
+      {
+        id: 'n_demo', x: 2295, y: 1000, w: 465, h: 400, accent: 'audit', badge: 'NO SLIDES · 2 MIN',
+        title: { ua: '3 варіанти живого демо (вибір під журі)', en: '3 Live Demo Variants (Tailor to Judge)' },
+        bullets: {
+          ua: [
+            '<strong>Варіант A · Live Cross-Chain Heist (Дефолт):</strong> 1 клік → реальний хак розкручується за 45с (DEX → THORChain/AVAX → Tornado/OFAC → CEX) → клік Spatial Steer + OSINT → Export Dossier + Freeze Request.',
+            '<strong>Варіант B · vs Claude Code (Для SpaceXSI €1,500):</strong> поруч показати, як CLI-агент тоне у 10k транзакцій, а ChainSnitch на тому ж Grok чисто будує граф із Citation Verifier + Langfuse.',
+            '<strong>Варіант C · Judge Live Challenge (Для Team1 / CCV):</strong> 60с Hero Case + 60с «назвіть будь-яку адресу на ETH чи Avalanche C-Chain — проженемо прямо зараз».'
+          ],
+          en: [
+            '<strong>Variant A · Live Cross-Chain Heist (Default):</strong> 1 click → real heist unravels in 45s (DEX → THORChain/AVAX → Tornado/OFAC → CEX) → Spatial Steer + OSINT → Export Dossier + Freeze Request.',
+            '<strong>Variant B · vs Claude Code (SpaceXSI €1,500):</strong> contrast vanilla CLI agent choking on 10k txs vs ChainSnitch on the same Grok model with Citation Verifier + Langfuse.',
+            '<strong>Variant C · Judge Live Challenge (Team1 / CCV):</strong> 60s Hero Case + 60s "give us any ETH or Avalanche C-Chain address right now — let’s trace it live."'
+          ]
+        }
+      }
+    ];
+
+    /* ======================== CONNECTORS ======================== */
+    const EDGES = [
+      // Frame 1 Architecture
+      { from: 'n_gui',     to: 'n_api',     label: 'SSE stream / cases' },
+      { from: 'n_steer',   to: 'n_api',     label: 'POST /steer', dashed: true },
+      { from: 'n_api',     to: 'n_harness', label: 'Agent loop' },
+      { from: 'n_harness', to: 'n_engine',  label: 'Tool calls' },
+      { from: 'n_engine',  to: 'n_graph',   label: 'Mutate EV-IDs' },
+      { from: 'n_graph',   to: 'n_harness', label: 'Compact state', dashed: true },
+      { from: 'n_harness', to: 'n_verifier',label: 'Cited draft' },
+      { from: 'n_verifier',to: 'n_dossier', label: '0-hallucination' },
+      { from: 'n_engine',  to: 'n_chains',  label: 'ETH / AVAX / BTC' },
+      { from: 'n_engine',  to: 'n_bridges', label: 'Midgard / Bridges' },
+      { from: 'n_engine',  to: 'n_tags',    label: 'TagPacks / OFAC' },
+      { from: 'n_engine',  to: 'n_osint',   label: 'Olostep / Apify', dashed: true },
+
+      // Frame 2 User <-> Engine
+      { from: 'u1', to: 'u2', label: '' },
+      { from: 'u2', to: 'u3', label: '' },
+      { from: 'u3', to: 'u4', label: '' },
+      { from: 'u4', to: 'u5', label: '' },
+      { from: 'b1', to: 'b2', label: '' },
+      { from: 'b2', to: 'b3', label: '' },
+      { from: 'b3', to: 'b4', label: '' },
+      { from: 'b4', to: 'b5', label: '' },
+      { from: 'u1', to: 'b1', label: 'POST', dashed: true },
+      { from: 'b2', to: 'u2', label: 'SSE', dashed: true },
+      { from: 'b3', to: 'u3', label: 'SSE', dashed: true },
+      { from: 'u4', to: 'b4', label: 'Steer', dashed: true },
+      { from: 'b5', to: 'u5', label: 'PDF/MD', dashed: true },
+
+      // Frame 3 Zero-Hallucination pipeline
+      { from: 'z1', to: 'z2', label: 'EV-IDs' },
+      { from: 'z2', to: 'z3', label: '[EV-XX]' }
+    ];
+
+    /* ======================== MARKDOWN DOC CARDS ======================== */
+    const DOC_CARDS = [
+      {
+        id: 'doc_arch', x: 100, y: 1605, w: 1290, h: 635,
+        file: { ua: './product_architecture_and_demo.md', en: '../english/product_architecture_and_demo.md' },
+        title: { ua: 'product_architecture_and_demo.md (UX + Архітектура + Демо)', en: 'product_architecture_and_demo.md (UX + Architecture + Demo)' }
+      },
+      {
+        id: 'doc_play', x: 1440, y: 1605, w: 1290, h: 635,
+        file: { ua: './chain_snitch_playbook.md', en: '../english/chain_snitch_playbook.md' },
+        title: { ua: 'chain_snitch_playbook.md (Хакатон + Конкуренти + План)', en: 'chain_snitch_playbook.md (Hackathon + Competitors + Plan)' }
+      }
+    ];
+    const docCache = {};
+
+    /* ======================== SIMPLE MARKDOWN RENDERER ======================== */
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function inlineMd(s) {
+      return escapeHtml(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    }
+    function renderMarkdown(md) {
+      const lines = md.replace(/\r/g, '').split('\n');
+      let out = [];
+      let inCode = false, codeBuf = [];
+      let inList = false, inTable = false, tableRows = [];
+
+      const flushList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+      const flushTable = () => {
+        if (!inTable) return;
+        const rows = tableRows.filter(r => !/^\|[\s:-]+\|$/.test(r.trim()));
+        if (rows.length) {
+          let html = '<table><thead><tr>';
+          const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          cells(rows[0]).forEach(c => html += `<th>${inlineMd(c)}</th>`);
+          html += '</tr></thead><tbody>';
+          rows.slice(1).forEach(r => {
+            html += '<tr>';
+            cells(r).forEach(c => html += `<td>${inlineMd(c)}</td>`);
+            html += '</tr>';
+          });
+          html += '</tbody></table>';
+          out.push(html);
+        }
+        inTable = false; tableRows = [];
+      };
+
+      for (const line of lines) {
+        if (line.trim().startsWith('```')) {
+          flushList(); flushTable();
+          if (inCode) {
+            out.push(`<pre><code>${escapeHtml(codeBuf.join('\n'))}</code></pre>`);
+            codeBuf = []; inCode = false;
+          } else {
+            inCode = true;
+          }
+          continue;
+        }
+        if (inCode) { codeBuf.push(line); continue; }
+
+        if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+          flushList();
+          inTable = true;
+          tableRows.push(line);
+          continue;
+        } else if (inTable) {
+          flushTable();
+        }
+
+        const t = line.trim();
+        if (!t) { flushList(); continue; }
+        if (/^---+$/.test(t)) { flushList(); out.push('<hr/>'); continue; }
+        if (t.startsWith('### ')) { flushList(); out.push(`<h3>${inlineMd(t.slice(4))}</h3>`); continue; }
+        if (t.startsWith('## '))  { flushList(); out.push(`<h2>${inlineMd(t.slice(3))}</h2>`); continue; }
+        if (t.startsWith('# '))   { flushList(); out.push(`<h1>${inlineMd(t.slice(2))}</h1>`); continue; }
+        if (t.startsWith('> '))   { flushList(); out.push(`<blockquote>${inlineMd(t.slice(2))}</blockquote>`); continue; }
+        if (/^[-*] /.test(t) || /^\d+\. /.test(t)) {
+          if (!inList) { out.push('<ul>'); inList = true; }
+          out.push(`<li>${inlineMd(t.replace(/^([-*]|\d+\.)\s+/, ''))}</li>`);
+          continue;
+        }
+        flushList();
+        out.push(`<p>${inlineMd(t)}</p>`);
+      }
+      flushList(); flushTable();
+      return out.join('\n');
+    }
+
+    /* ======================== BUILD BOARD DOM ======================== */
+    function renderBoard() {
+      // Clear previous non-SVG children
+      Array.from(world.children).forEach(ch => { if (ch.id !== 'connectors') ch.remove(); });
+
+      // 1. Frames
+      FRAMES.forEach(f => {
+        const el = document.createElement('div');
+        el.className = 'frame';
+        el.id = f.id;
+        el.style.cssText = `left:${f.x}px; top:${f.y}px; width:${f.w}px; height:${f.h}px;`;
+        el.innerHTML = `<div class="frame-label"><span>${f.num}</span>${f[lang]}</div>`;
+        world.appendChild(el);
+      });
+
+      // 2. Architecture & Flow Nodes
+      NODES.forEach(n => {
+        const el = document.createElement('div');
+        el.className = 'node';
+        el.id = n.id;
+        el.style.cssText = `left:${n.x}px; top:${n.y}px; width:${n.w}px; height:${n.h}px;`;
+
+        const bodyHtml = n.customHtml
+          ? n.customHtml()
+          : `<ul>${(n.bullets[lang] || []).map(b => `<li>${b}</li>`).join('')}</ul>`;
+
+        el.innerHTML = `
+          <div class="node-accent accent-${n.accent}"></div>
+          <div class="node-head">
+            <div class="node-title">${n.title[lang]}</div>
+            <span class="badge ${n.accent}">${n.badge}</span>
+          </div>
+          <div class="node-body">${bodyHtml}</div>
+        `;
+
+        // Drag card via header
+        const head = el.querySelector('.node-head');
+        head.addEventListener('mousedown', e => startNodeDrag(e, n, el));
+
+        // Select / inspect on click
+        el.addEventListener('click', e => {
+          if (el.dataset.justDragged === '1') { el.dataset.justDragged = '0'; return; }
+          e.stopPropagation();
+          selectNode(n);
+        });
+
+        world.appendChild(el);
+      });
+
+      // 3. Live Markdown Document Cards
+      DOC_CARDS.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'node doc-card';
+        el.id = d.id;
+        el.style.cssText = `left:${d.x}px; top:${d.y}px; width:${d.w}px; height:${d.h}px;`;
+        el.innerHTML = `
+          <div class="node-accent accent-ui"></div>
+          <div class="node-head">
+            <div class="node-title">${d.title[lang]}</div>
+            <span class="badge ui">${d.file[lang]}</span>
+          </div>
+          <div class="doc-toolbar">
+            <span class="doc-status" id="status_${d.id}"><span class="dot-fallback"></span>Loading .md…</span>
+            <div class="doc-actions">
+              <button class="mini-btn" data-action="reload" data-doc="${d.id}">Reload .md</button>
+              <button class="mini-btn" data-action="pick" data-doc="${d.id}">Load local file</button>
+              <button class="mini-btn" data-action="expand" data-doc="${d.id}">Full Reader ↗</button>
+            </div>
+          </div>
+          <div class="md-scroll" id="body_${d.id}"></div>
+        `;
+
+        // Allow dragging doc card via header
+        el.querySelector('.node-head').addEventListener('mousedown', e => startNodeDrag(e, d, el));
+
+        // Prevent wheel zoom when scrolling inside markdown doc (unless Ctrl/Meta held)
+        const scrollBox = el.querySelector('.md-scroll');
+        scrollBox.addEventListener('wheel', e => {
+          if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+        }, { passive: true });
+        scrollBox.addEventListener('mousedown', e => e.stopPropagation());
+
+        // Toolbar buttons
+        el.querySelectorAll('.mini-btn').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const act = btn.dataset.action;
+            if (act === 'reload') loadDocCard(d, true);
+            if (act === 'pick') {
+              mdPicker.onchange = ev => {
+                const file = ev.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  docCache[d.id + '_' + lang] = reader.result;
+                  renderDocContent(d, reader.result, true, `Loaded ${file.name}`);
+                };
+                reader.readAsText(file);
+              };
+              mdPicker.click();
+            }
+            if (act === 'expand') openDocReader(d);
+          });
+        });
+
+        world.appendChild(el);
+        loadDocCard(d, false);
+      });
+
+      drawEdges();
+    }
+
+    /* ======================== DYNAMIC .MD LOADER ======================== */
+    async function loadDocCard(d, force) {
+      const path = d.file[lang];
+      const key = d.id + '_' + lang;
+      if (!force && docCache[key]) {
+        renderDocContent(d, docCache[key], true, `Synced · ${path}`);
+        return;
+      }
+      try {
+        const res = await fetch(path + '?t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        docCache[key] = text;
+        renderDocContent(d, text, true, `Live synced · ${path}`);
+      } catch (err) {
+        const fallbackMd = lang === 'ua'
+          ? `> **Браузер заблокував авто-читання \`${path}\` у режимі \`file://\` (CORS).**\n\n### Як підтягнути живі \`.md\` файли автоматично (2 варіанти):\n- **Варіант 1 (1 команда в терміналі):**\n\`\`\`bash\ncd docs && python3 -m http.server 8787\n\`\`\`\nІ відкрийте \`http://localhost:8787/architecture_board.html\` — усі \`.md\` файли підтягнуться автоматично!\n- **Варіант 2 (без сервера):** натисніть кнопку **«Load local file»** зверху цієї картки і виберіть файл \`${path}\`.\n\n---\n### Короткий зміст файлу\nУся архітектура, User Flow ↔ Engine Flow, 10 детермінованих тулів, 6-годинний план і 3 варіанти демо вже візуалізовані у фреймах **01–04** вище на цьому борді.`
+          : `> **Browser blocked automatic fetch of \`${path}\` over \`file://\` (CORS).**\n\n### How to live-load \`.md\` files automatically (2 options):\n- **Option 1 (1 terminal command):**\n\`\`\`bash\ncd docs && python3 -m http.server 8787\n\`\`\`\nThen open \`http://localhost:8787/architecture_board.html\` — all \`.md\` files load live!\n- **Option 2 (no server):** click **"Load local file"** above and select \`${path}\`.\n\n---\n### Summary\nThe full architecture, User ↔ Engine swimlanes, 10 deterministic tools, 6-hour build plan, and 3 demo variants are already visualized interactively in Frames **01–04** above.`;
+        renderDocContent(d, fallbackMd, false, `file:// mode · click Load local file or serve docs/`);
+      }
+    }
+
+    function renderDocContent(d, mdText, isLive, statusText) {
+      const body = document.getElementById('body_' + d.id);
+      const status = document.getElementById('status_' + d.id);
+      if (body) body.innerHTML = renderMarkdown(mdText);
+      if (status) {
+        status.innerHTML = `<span class="${isLive ? 'dot-live' : 'dot-fallback'}"></span>${statusText}`;
+      }
+    }
+
+    function openDocReader(d) {
+      const key = d.id + '_' + lang;
+      drawer.classList.add('open', 'wide');
+      drawerTitle.textContent = d.title[lang];
+      const bodyEl = document.getElementById('body_' + d.id);
+      drawerContent.innerHTML = `<div class="md-scroll" style="padding:0; overflow:visible;">${bodyEl ? bodyEl.innerHTML : ''}</div>`;
+    }
+
+    /* ======================== SVG EDGE ROUTING ======================== */
+    function getAnchor(a, b) {
+      const acx = a.x + a.w / 2, acy = a.y + a.h / 2;
+      const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+      const dx = bcx - acx, dy = bcy - acy;
+
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        return dx >= 0
+          ? { x1: a.x + a.w, y1: acy, x2: b.x, y2: bcy, dir: 'h' }
+          : { x1: a.x, y1: acy, x2: b.x + b.w, y2: bcy, dir: 'h' };
+      } else {
+        return dy >= 0
+          ? { x1: acx, y1: a.y + a.h, x2: bcx, y2: b.y, dir: 'v' }
+          : { x1: acx, y1: a.y, x2: bcx, y2: b.y + b.h, dir: 'v' };
+      }
+    }
+
+    function drawEdges() {
+      const map = Object.fromEntries(NODES.map(n => [n.id, n]));
+      let defs = `
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9aa3b2"/>
+          </marker>
+          <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4f46e5"/>
+          </marker>
+        </defs>`;
+
+      let paths = '';
+      EDGES.forEach((e, idx) => {
+        const a = map[e.from], b = map[e.to];
+        if (!a || !b) return;
+        const p = getAnchor(a, b);
+        let d;
+        if (p.dir === 'h') {
+          const c = Math.max(36, Math.abs(p.x2 - p.x1) * 0.45);
+          const sgn = p.x2 >= p.x1 ? 1 : -1;
+          d = `M ${p.x1} ${p.y1} C ${p.x1 + c * sgn} ${p.y1}, ${p.x2 - c * sgn} ${p.y2}, ${p.x2} ${p.y2}`;
+        } else {
+          const c = Math.max(28, Math.abs(p.y2 - p.y1) * 0.45);
+          const sgn = p.y2 >= p.y1 ? 1 : -1;
+          d = `M ${p.x1} ${p.y1} C ${p.x1} ${p.y1 + c * sgn}, ${p.x2} ${p.y2 - c * sgn}, ${p.x2} ${p.y2}`;
+        }
+
+        const isActive = selectedNodeId && (e.from === selectedNodeId || e.to === selectedNodeId);
+        const isDim = selectedNodeId && !isActive;
+        const cls = `edge-path ${e.dashed ? 'dashed' : ''} ${isActive ? 'active' : ''} ${isDim ? 'dimmed' : ''}`;
+        paths += `<path id="edge_${idx}" class="${cls}" d="${d}" marker-end="url(#${isActive ? 'arrow-active' : 'arrow'})"/>`;
+
+        if (e.label) {
+          const mx = (p.x1 + p.x2) / 2;
+          const my = (p.y1 + p.y2) / 2 - 4;
+          const tw = e.label.length * 6.2 + 10;
+          paths += `<rect class="edge-label-bg" x="${mx - tw/2}" y="${my - 9}" width="${tw}" height="14" rx="4"/>`;
+          paths += `<text class="edge-label" x="${mx}" y="${my + 1}" text-anchor="middle">${e.label}</text>`;
+        }
+      });
+
+      svg.innerHTML = defs + paths;
+    }
+
+    /* ======================== SELECTION & INSPECTOR ======================== */
+    function selectNode(n) {
+      selectedNodeId = n.id;
+      const connected = new Set([n.id]);
+      EDGES.forEach(e => {
+        if (e.from === n.id) connected.add(e.to);
+        if (e.to === n.id) connected.add(e.from);
+      });
+
+      NODES.forEach(node => {
+        const el = document.getElementById(node.id);
+        if (!el) return;
+        el.classList.toggle('selected', node.id === n.id);
+        el.classList.toggle('dimmed', !connected.has(node.id));
+      });
+      drawEdges();
+
+      drawer.classList.remove('wide');
+      drawer.classList.add('open');
+      drawerTitle.textContent = n.title[lang];
+
+      const bulletsHtml = n.bullets
+        ? `<ul style="margin:8px 0 12px 18px;">${n.bullets[lang].map(b => `<li style="margin-bottom:5px;">${b}</li>`).join('')}</ul>`
+        : (n.customHtml ? n.customHtml() : '');
+
+      let detailsHtml = '';
+      if (n.details) {
+        detailsHtml = `<div class="kv-list">
+          <div class="kv-item"><div class="kv-label">Tech Stack</div><div class="kv-val">${n.details.stack}</div></div>
+          <div class="kv-item"><div class="kv-label">Why It Exists</div><div class="kv-val">${n.details.role}</div></div>
+          <div class="kv-item"><div class="kv-label">Interface / Contract</div><div class="kv-val"><code>${escapeHtml(n.details.contract)}</code></div></div>
+        </div>`;
+      }
+      drawerContent.innerHTML = `<span class="badge ${n.accent}">${n.badge}</span>${bulletsHtml}${detailsHtml}`;
+    }
+
+    function clearSelection() {
+      selectedNodeId = null;
+      NODES.forEach(node => {
+        const el = document.getElementById(node.id);
+        if (el) el.classList.remove('selected', 'dimmed');
+      });
+      drawer.classList.remove('open', 'wide');
+      drawEdges();
+    }
+
+    document.getElementById('drawer-close').addEventListener('click', clearSelection);
+
+    /* ======================== DRAGGABLE CARDS ======================== */
+    function startNodeDrag(e, item, el) {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const startX = e.clientX, startY = e.clientY;
+      const origX = item.x, origY = item.y;
+      let moved = false;
+
+      const onMove = ev => {
+        const dx = (ev.clientX - startX) / scale;
+        const dy = (ev.clientY - startY) / scale;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+        item.x = Math.round(origX + dx);
+        item.y = Math.round(origY + dy);
+        el.style.left = item.x + 'px';
+        el.style.top = item.y + 'px';
+        drawEdges();
+      };
+      const onUp = () => {
+        if (moved) el.dataset.justDragged = '1';
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    }
+
+    /* ======================== PAN & ZOOM CAMERA ======================== */
+    function applyTransform(animate) {
+      world.style.transition = animate ? 'transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
+      world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      btnZoom.textContent = Math.round(scale * 100) + '%';
+    }
+
+    let isPanning = false, panStartX = 0, panStartY = 0, panMoved = false;
+    viewport.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      isPanning = true; panMoved = false;
+      panStartX = e.clientX - panX;
+      panStartY = e.clientY - panY;
+      viewport.classList.add('panning');
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isPanning) return;
+      const nx = e.clientX - panStartX, ny = e.clientY - panStartY;
+      if (Math.abs(nx - panX) > 3 || Math.abs(ny - panY) > 3) panMoved = true;
+      panX = nx; panY = ny;
+      applyTransform(false);
+    });
+    window.addEventListener('mouseup', () => {
+      if (isPanning && !panMoved) clearSelection();
+      isPanning = false;
+      viewport.classList.remove('panning');
+    });
+
+    viewport.addEventListener('wheel', e => {
+      e.preventDefault();
+      const clamped = Math.max(-45, Math.min(45, e.deltaY));
+      const factor = Math.exp(-clamped * 0.0015);
+      const next = Math.min(2.2, Math.max(0.22, scale * factor));
+      const rect = viewport.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      panX = cx - (cx - panX) * (next / scale);
+      panY = cy - (cy - panY) * (next / scale);
+      scale = next;
+      applyTransform(false);
+    }, { passive: false });
+
+    function focusFrame(frameId, animate = true) {
+      const f = FRAMES.find(x => x.id === frameId);
+      if (!f) return;
+      const pad = 76;
+      const vw = window.innerWidth - pad * 2;
+      const vh = window.innerHeight - 130;
+      scale = Math.min(1.15, Math.min(vw / f.w, vh / f.h));
+      panX = (window.innerWidth - f.w * scale) / 2 - f.x * scale;
+      panY = (window.innerHeight - f.h * scale) / 2 - f.y * scale + 26;
+      applyTransform(animate);
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.frame === frameId);
+      });
+    }
+
+    function fitAll() {
+      const box = { x: 40, y: 20, w: 2800, h: 2290 };
+      const vw = window.innerWidth - 60;
+      const vh = window.innerHeight - 120;
+      scale = Math.min(vw / box.w, vh / box.h);
+      panX = (window.innerWidth - box.w * scale) / 2 - box.x * scale;
+      panY = (window.innerHeight - box.h * scale) / 2 - box.y * scale + 24;
+      applyTransform(true);
+    }
+
+    /* ======================== CONTROLS ======================== */
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => focusFrame(btn.dataset.frame, true));
+    });
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lang = btn.dataset.lang;
+        document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+        clearSelection();
+        renderBoard();
+      });
+    });
+
+    document.getElementById('btn-in').addEventListener('click', () => { scale = Math.min(2.2, scale * 1.1); applyTransform(true); });
+    document.getElementById('btn-out').addEventListener('click', () => { scale = Math.max(0.22, scale / 1.1); applyTransform(true); });
+    document.getElementById('btn-zoom').addEventListener('click', () => { scale = 1; applyTransform(true); });
+    document.getElementById('btn-fit').addEventListener('click', fitAll);
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') clearSelection();
+    });
+
+    /* ======================== INIT ======================== */
+    renderBoard();
+    focusFrame('f_arch', false);
+  </script>
+</body>
+</html>
