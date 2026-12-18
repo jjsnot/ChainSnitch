@@ -122,7 +122,7 @@ class OsintClient:
         )
 
     async def _search_olostep(self, query: str) -> OsintResult:
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with httpx.AsyncClient(timeout=45.0) as client:
             r = await client.post(
                 "https://api.olostep.com/v1/answers",
                 headers={
@@ -135,7 +135,15 @@ class OsintClient:
             data = r.json()
 
         result_obj = data.get("result") or {}
-        summary = str(result_obj.get("json_content") or result_obj.get("content") or "").strip()[:1200]
+        raw_content = result_obj.get("json_content") or result_obj.get("content") or ""
+        if isinstance(raw_content, str) and raw_content.strip().startswith("{"):
+            try:
+                parsed = json.loads(raw_content)
+                if isinstance(parsed, dict) and "result" in parsed:
+                    raw_content = str(parsed["result"])
+            except ValueError:
+                pass
+        summary = str(raw_content).strip()[:1200]
         raw_sources = result_obj.get("sources") or []
         hits: list[OsintHit] = []
         seen: set[str] = set()
