@@ -1,6 +1,49 @@
-# ChainSnitch · Investigation and demo
+# ChainSnitch · Investigating with Grok
 
-**Specification only.** Start with one Ethereum transaction. Follow transfers on a graph, choose which branch to explore and export a report that distinguishes observations from hypotheses.
+**LLM-first specification.** The investigator sets the goal. Grok owns the case, edits the graph directly and writes the report. It decides what evidence to seek, when to prune a branch and when to reopen it.
+
+## How Grok runs a case
+
+1. **Read the goal and seed hash.** Grok plans the investigation and adapts as evidence arrives. It can query a source, edit the graph, ask the investigator a question or finish.
+2. **Gather data as needed.** `fetch_transfers` returns a page of transfers, `trace_inbound` returns the opening balance and `lookup_attribution` returns a dated, sourced label. Grok chooses the order and whether to fetch another page.
+3. **Write directly.** With `llm_mutate_graph`, Grok creates and revises nodes, links, hypotheses and notes. It can draw a dashed link immediately and seek supporting evidence later.
+4. **Choose where to go next.** An exchange label is a clue. Grok can prune the branch with a reason or keep investigating. A pruned branch stays visible and can be reopened. Grok separates facts, hypotheses and open questions in its report.
+
+**The investigator** sees the action log, graph and selected record. **Deep Dive** asks Grok to explore a branch. **Pin** includes a record in the report. Grok receives new instructions before its next decision.
+
+**Execution.** FastAPI checks permissions and arguments. Python tools return data or an explicit error. SQLite persists case state and keeps original responses separately. Next.js displays SSE updates in React Flow. Reports export to Markdown or JSON.
+
+**Evidence.** Each entry carries `provenance` and `verification_status`. Store amounts as integer wei or satoshis. Graph edits preserve the [original transfer data](../../README.md#evidence-rules).
+
+## Two independent switches
+
+| Setting | Default | Behavior |
+|---|---|---|
+| `REASONING_ENGINE` | `off` | `off` skips inference checks. `advisory` adds warnings. `enforced` keeps unsupported conclusions on the graph as hypotheses and prevents presenting them as confirmed. |
+| `CITATION_VERIFIER` | `soft` | `soft` flags invalid references in the report. `strict` pauses export until corrected. `off` skips citation checks and marks the report unchecked. |
+
+For example, one internal API request turns off `enforced` during an investigation. A frontend control is optional.
+
+```http
+PATCH /api/runtime-policy
+Content-Type: application/json
+
+{"case_id":"ronin","REASONING_ENGINE":"off"}
+```
+
+The change applies to the next step of this case only. To disable citation checks separately, send `"CITATION_VERIFIER":"off"` with `case_id`. The other setting, graph and history stay intact. Direct writes are always available. Grok decides when to prune.
+
+## How the two designs fit
+
+The only exception to [George’s standard](../other/ai-agent-engineering-standard.md) is **ownership of investigation state**. Code persists state and executes actions. Grok determines the plan, links and conclusions.
+
+| George’s principle | Decision | In ChainSnitch |
+|---|---|---|
+| Code owns state | Change | Grok manages the plan, graph and hypotheses. The investigator can redirect it. |
+| Simple loop and tools | Keep | One agent, four tools and a thin `LLMProvider` adapter. |
+| Execution and safety | Keep | Code executes calls and controls access. External content cannot grant permissions. Fund transfers and sending messages are unavailable. |
+| Context and recovery | Keep | One SQLite case state, stable prompt and tool schemas, append-only history including results and errors. |
+| Limits and evaluation | Keep | Up to 6 hops, 12 steps and 45 seconds. Token and cost caps, loop detection, redacted Langfuse traces and [repeated evaluations](testing_and_evals.md). |
 
 ## Two minutes with Ronin
 
@@ -11,48 +54,7 @@
 | 0:55–1:25 | Return to the first address. It received another 750 ETH (EV-03) while holding 32,103,411,039,000 wei. The transfer is recorded. Any onward allocation remains uncertain. |
 | 1:25–2:00 | Pin the two observations and the dashed `mixed_funds` hypothesis. Open the report and follow a citation back to its source. |
 
-The Next.js workspace shows a step log on the left, a React Flow graph in the center and the selected record on the right. **Deep Dive** prioritizes a branch, **Prune** skips it and **Pin** includes it in the report. None changes the evidence.
-
-## One case, one loop
-
-The next branch depends on what each transfer reveals. Ask Grok to choose where to look. Let Python handle every fixed step, including pagination, arithmetic and validation.
-
-1. **Start.** FastAPI validates the chain and hash. Python fetches the seed, checks the opening balance and publishes the first graph update over SSE.
-2. **Choose.** Take the investigator’s next command first. Otherwise Grok Fast chooses a branch and an action from a short list of leads. Use Grok Reasoning for ambiguous links and the final summary. Both use the same thin `LLMProvider`.
-3. **Run.** Check permissions, case and arguments before each call. Expose three reads (`fetch_transfers`, `trace_inbound`, `lookup_attribution`) and one graph edit (`llm_mutate_graph` for nodes, edges or notes). Return a page plus a cursor. Incomplete results carry an explicit error or unknown status.
-4. **Save and repeat.** Store the graph, queue, policy, budget and step history together in SQLite `cases`. Send the saved change to the UI. Keep dated labels in `attribution_tags` and explorer responses in `api_cache`. Record actions, sources, errors, latency, tokens and cost. Redact secrets and private notes before tracing to Langfuse.
-5. **Finish.** Stop on an empty queue, repeated calls without progress, six hops, 12 steps, 45 seconds or the token/cost cap. Show the stop reason and open questions. Assemble Markdown and JSON from the same case records, even after a partial run.
-
-## Who can change what
-
-Python records each movement with its hash, direction, position in the response and integer amount in wei or satoshis. A verified zero opening balance supports an `ObservedFact` **inbound edge**. A positive balance yields `Hypothesis(mixed_funds)`. Missing precision yields `Hypothesis(unknown_balance)`. Keep the movement in all three cases. See [balance limits](../../README.md#known-limitations).
-
-Grok can draw a link directly. Python assigns its origin and status. An edit cannot overwrite a source record, mint a verified ID or upgrade a hypothesis. A dated label (`Attribution`) applies to one address. A `VerifiedSwap` requires both matched legs and the exact output.
-
-Each node, edge, hypothesis and citation keeps `provenance` (deterministic_engine, llm_direct, human_steer), `verification_status` (verified, advisory_warning, unverified, bypassed) and warnings. Resolve citations by `case_id`, `ev_id` and `kind`. A valid ID alone cannot validate a sentence.
-
-| RuntimePolicy | Default | Other settings |
-|---|---|---|
-| Graph writes | `hybrid` allows Python and Grok edits | `deterministic` allows Python only. `llm_direct` skips automated inference. |
-| Citations | `soft` fills valid references from records and flags mismatches as unverified | `strict` rejects the report on any mismatch. `off` shows a draft marked bypassed. |
-| Automatic pruning | `on` stops expansion at confirmed exchange wallets | `off` allows further traversal within budget. A busy address alone proves no cash-out. |
-| Reasoning | `advisory` warns and continues | `blocking` rejects the disputed step. `off` skips this check. |
-
-A single API call can change any switch for one case at the next step. Keep prior records, the versioned system prompt and tool definitions intact. Append results, corrections and errors to history. Permissions, input schemas and limits always apply. Treat token names and web text as data. The agent cannot send messages or move funds.
-
-## How the two designs fit
-
-| Decision | Earlier ChainSnitch plan | [George’s standard](../other/ai-agent-engineering-standard.md) | Choice for the demo |
-|---|---|---|---|
-| Control | Grok explores, the user steers | Code owns state and execution | Investigator commands come first in the Python loop |
-| Writes | Direct graph edits | Validated state changes | Editable leads alongside immutable evidence |
-| Errors | Keep a useful report | Reject invalid calls | Block a bad request, flag a bad citation |
-| Scope | Ten tools plus graph edits | 3–10 actions for one agent | Four actions. Reporting belongs to the app |
-| Switches | Four live settings | Stable tool definitions and hard limits | Change execution rules for one case at the next step |
-| Evidence | Balance rules, labels and swap matching | Never infer missing data | Preserve the transfer even when its opening balance is unknown |
-| Memory | SQLite graph, labels and cache | One recoverable state | Graph and report read the same case records |
-| External actions | OSINT and exchange letter template | Isolate web text and require human review | Defer search and drafts. No automatic sending |
-| Evaluation | Real transfers and policy comparisons | Check results and actions repeatedly | [Replay the data and score live runs separately](testing_and_evals.md) |
+**Two different errors.** If Grok attributes a later payment specifically to those 750 ETH, `enforced` keeps that explanation as a hypothesis. If it writes EV-3 instead of EV-03, `soft` flags the bad reference.
 
 ## Six-hour plan for two people
 

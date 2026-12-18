@@ -73,3 +73,8 @@
 - Compared nine ChainSnitch design decisions with George’s unchanged standard in `product_architecture_and_demo.md`. One agent has four actions. Python controls execution and evidence, Grok can add hypotheses and the investigator sets priority.
 - Aligned README, agent.md and both versions of the architecture, test plan, playbook and interactive board. Removed duplicate plans and old prompts. Specified per-case switching, exact amounts in JSON and separate handling of invalid requests and citations.
 - Checked 32 local links, both board scripts, the JSON example and the unchanged eight reference cases in each language. Exercised both boards in both languages in Chrome via Playwright, including card details and the document reader. Specification only. No application or live Grok runs.
+
+### Stage 11 — Grok leads the investigation · 2026-12-18
+- In the LLM-first specification Grok sets the plan, edits the graph directly and decides when to prune or reopen branches. Ownership of investigation state is the sole exception to George’s standard. Code persists state, executes calls and enforces access and limits.
+- Retained two independent switches with defaults `REASONING_ENGINE=off` and `CITATION_VERIFIER=soft`. Distinguished inference checks from report export. Updated README, agent.md and both versions of the architecture, board, playbook and test plan.
+- Checked 34 local links, JSON examples, board syntax and the unchanged standard and eight reference cases. Exercised both boards in both languages in Chrome via Playwright, including card details and the document reader. All nine mode combinations are planned tests. No application or live Grok runs.

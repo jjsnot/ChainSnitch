@@ -2,9 +2,9 @@
 
 ChainSnitch is a proposed workspace for investigating on-chain transfers with an AI agent and an interactive evidence graph. This repository contains the specification, design boards and test plan. The earlier prototype is available only in Git history.
 
-**First demo** · One investigator steers one Grok agent. Python checks the sources and saves each step in SQLite. The investigator can follow a claim from the report back to the graph and the original transaction.
+**LLM-first.** Grok owns the investigation state. It chooses what to check, edits the graph directly, decides which branches to prune or reopen and writes the report. The investigator can steer at any point.
 
-[Compare the two designs](docs/english/product_architecture_and_demo.md#how-the-two-designs-fit) · [Team engineering standard](docs/other/ai-agent-engineering-standard.md)
+Only two settings change during a case. `REASONING_ENGINE=off` skips automated inference checks. `CITATION_VERIFIER=soft` flags bad references while keeping the report readable. [Modes and live changes](docs/english/product_architecture_and_demo.md#two-independent-switches) · [How we apply George’s standard](docs/english/product_architecture_and_demo.md#how-the-two-designs-fit)
 
 ## Documentation
 
@@ -24,7 +24,7 @@ ChainSnitch is a proposed workspace for investigating on-chain transfers with an
 - Store amounts as integers in wei or satoshis. Each movement keeps its direction and position in the source response.
 - A verified zero opening balance supports an observed inbound edge. A positive balance produces a `mixed_funds` hypothesis. Missing or imprecise history produces `unknown_balance`. The underlying movement stays available in every case.
 - An attribution requires its own source and date. A swap requires matched transaction legs.
-- The proposed defaults are `hybrid` graph updates, `soft` citation checks, automatic pruning and `advisory` reasoning checks. Keep provenance and verification status separate when switching modes.
+- Preserve original responses separately from editable graph entries. Track the author of each claim and its verification status independently.
 - Display heuristic ranks as `score 90/100`. A score has no calibrated probability interpretation.
 
 ## Known limitations

@@ -15,5 +15,6 @@ This repository is in the specification phase. Treat module paths, commands, end
 ## Design references
 
 - [Product, architecture and demo](docs/other/product_architecture_and_demo.md) defines the first release. The [playbook](docs/other/chain_snitch_playbook.md) is research context. Keep the [team standard](docs/other/ai-agent-engineering-standard.md) as the general engineering reference.
-- Preserve one Python loop, Grok behind a thin provider, human steering and direct graph edits. Only validated source data can establish evidence. Keep the four independent defaults `hybrid / soft / on / advisory`. Permissions, case isolation, schemas and budgets always apply.
+- Apply George’s standard with one exception to “code owns state”. Grok owns the investigation plan, graph and conclusions. It can always write directly and decides when to prune or reopen a branch. Code runs tools, persists state and enforces schemas, permissions, case isolation and budgets. Keep original sources intact.
+- Exactly two independent per-case switches exist. `REASONING_ENGINE` accepts `advisory`, `enforced` or `off` (default). `CITATION_VERIFIER` accepts `soft` (default), `strict` or `off`. Neither switch disables graph writes. See the architecture for scope and examples.
 - Use the [test plan](docs/other/testing_and_evals.md) for precise benchmark expectations, policy behavior and proposed API checks. Keep `actor_id`, provenance and verification status on SSE events and GraphPatch. Keep live evaluation separate from replay.

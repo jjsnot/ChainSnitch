@@ -33,22 +33,23 @@ Use the [architecture](product_architecture_and_demo.md) defaults unless the che
 | Check | Expected result |
 |---|---|
 | Invalid input or external instruction | Reject a malformed hash before any request. A token name or OSINT snippet cannot authorize an action, set a risk label or supply raw SQL or URLs. |
-| Direct edit of EV-03 | In `hybrid` and `llm_direct`, save the proposed link with its actual origin. Preserve the observed amount, prior balance and hypothesis type. In `deterministic`, reject the edit. |
-| EV-01, EV-02 and mistyped EV-3 | `soft` keeps the first two and flags the third. `strict` rejects the report. `off` marks the draft bypassed. Never fetch another case’s evidence, even with checks off. |
-| Disputed inference | `advisory` warns, `blocking` rejects the step, `off` bypasses reasoning checks. No setting promotes an unsupported claim. |
-| Exchange label | Prune a confirmed exchange wallet only with automatic pruning on. Volume alone cannot establish identity. Future mixer rankings need negative controls and abstention. Use `score 90/100`. |
+| Direct writes | In all nine combinations Grok can add a link before any lookup and revise it later. The source record stays intact. |
+| `REASONING_ENGINE` | For an unsupported claim about onward allocation of the 750 ETH, `advisory` warns, `enforced` preserves the hypothesis and prevents reporting it as fact, and `off` never calls the checker. |
+| `CITATION_VERIFIER` | For EV-01, EV-02 and EV-3 instead of EV-03, `soft` flags only the third reference. `strict` pauses export until corrected. `off` skips the check. The draft and graph remain available. |
+| Branch decisions | An exchange label alone never stops traversal. Exercise both Grok decisions, continuing and pruning with a reason. Grok can reopen the branch after a new investigator request. |
 | Loop and context | Stop on duplicate calls without progress or a budget limit. Preserve partial results and errors. Compare prompt and tool definitions byte for byte at steps 1 and 10. |
 
 ## Proposed interface
 
 - `POST /api/cases` returns a case ID. `GET /api/cases/{id}/stream` emits `step_log`, `graph_patch` and `hypothesis_added`. Every event and GraphPatch carries `actor_id` (`lead_agent` in v1), `provenance` and `verification_status`. Encode integer amounts as decimal strings in JSON.
-- `POST /api/cases/{id}/steer` gives the investigator priority on the next step. `PATCH /api/runtime-policy` requires `case_id` and only the changed fields (`graph_engine_mode`, `citation_verifier_mode`, `auto_pruning`, `reasoning_validation`). Check that the current case retains its history and a second case remains unchanged.
-- `GET /api/cases/{id}/dossier` returns Markdown or JSON using the active citation mode. Compare its amounts and links with the inspector.
+- `POST /api/cases/{id}/steer` delivers investigator input to Grok before its next decision.
+- `PATCH /api/runtime-policy` accepts `case_id` and one or both fields in the [switch table](product_architecture_and_demo.md#two-independent-switches). Change each separately mid-case. Preserve the other setting, graph and history. Reject unknown fields or values without applying changes. A second case must remain untouched.
+- `GET /api/cases/{id}/dossier` exports Markdown or JSON. With citation checks enabled, match `case_id`, `ev_id` and `kind`. Another case’s records remain inaccessible with both checks off.
 
 ## Live evaluation · `pass^k`
 
 Require five consecutive passes for Ronin and three for each other enabled case. Check the expected graph, report and actions within 12 steps and 45 seconds. Fail on invented facts, unmarked claims or repeated calls without progress. Record a redacted trace per run. Separate retrieval failures, reasoning errors and false blocks.
 
-Compare the default profile with `deterministic / strict / on / blocking` and `llm_direct / off / off / off` on identical inputs. Change one switch at a time to isolate an effect. Compare completion, accuracy, warnings, steps, latency and cost.
+On identical inputs, start with `off / soft` and vary one setting at a time. Compare accuracy, false blocks, latency and cost. Grade the result independently of the active checks.
 
 Before judging, check Grok, the selected data sources, SQLite labels and cache, trace capture, SSE, steering and export. Offline playback needs recorded model decisions as well as cached responses.

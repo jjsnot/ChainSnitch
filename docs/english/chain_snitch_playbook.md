@@ -4,7 +4,7 @@
 
 ## What to show the judges
 
-- **AI Agent.** Grok chooses the next action. The investigator steers. A bad citation leaves the rest of the report intact.
+- **AI Agent.** Grok draws a hypothesis before checking it. The investigator asks for a deeper look. Show Grok revising the link as data arrives.
 - **Crypto.** Inspect the source of the amount and the opening balance. If the Avalanche example is ready, show Stars Arena separately.
 - **Fallback.** Label recorded playback. An explorer cache alone cannot run the model offline.
 
