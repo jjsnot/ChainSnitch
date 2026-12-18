@@ -106,12 +106,12 @@ Otherwise opening balance is `null` (`unknown_balance`). Internal transfers alwa
 
 **Read-through cache.** Successful JSON responses are stored under `DATA_DIR/cache/{sha256(url)}.json` along with `fetched_at` (UTC ISO 8601) and `sha256` of the raw body. `Evidence.sources` exposes both.
 
-**Attribution store (`backend/data/labels.json`).** Shipped with real, sourced public labels compiled from:
+**Attribution store (`backend/data/labels.json` + `backend/data/tagpack_vienna.yaml`).** Shipped with 1,277+ real, sourced public labels compiled from:
 - OFAC SDN sanctioned digital currency addresses (Ethereum + Bitcoin, `0xB10C/ofac-sanctioned-digital-currency-addresses`),
 - High-signal Etherscan public labels (major CEX hot wallets, bridges, mixers, Tornado Cash, Ronin Bridge Exploiter, THORChain routers, exploiters),
-- Verified Avalanche C-Chain / Stars Arena entries.
+- **GraphSense TagPack YAML** (`backend/data/tagpack_vienna.yaml`), parsed natively via `AttributionStore.parse_tagpack_yaml` (compatible with `graphsense/graphsense-tagpacks` schema: `currency`, `address`, `label`, `category`, `source`, `lastmod`).
 
-Every entry carries `{chain, address, label, tags, source, date}` (GraphSense TagPack provenance style).
+Every entry carries `{chain, address, label, tags, source, date}` provenance. External tool output can never write to the attribution store.
 
 ## Evidence IDs, citations & dossier export
 

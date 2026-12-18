@@ -1,11 +1,11 @@
 {
   "info": {
     "name": "thorchain_swap",
-    "title": "THORChain Cross-Chain Swap (Ethereum -> Bitcoin)",
+    "title": "THORChain Cross-Chain Swap (ETH -> BTC \u00b7 Grok 4.7)",
     "chain": 1,
     "seed_tx": "0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f",
-    "recorded_at": "2026-12-18T16:16:41.557404+00:00",
-    "model": "x-ai/grok-4.7",
+    "recorded_at": "2026-12-18T16:28:55.587935+00:00",
+    "model": "grok-4.7",
     "steps": 3
   },
   "events": [
@@ -19,8 +19,8 @@
         "seed": {
           "tx_hash": "0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f"
         },
-        "goal": "Inspect this Ethereum transaction, draw the seed transfer, run check_thorchain_swap to verify via Midgard and Mempool.space whether it completed an ETH -> BTC cross-chain swap, draw the verified cross-chain swap link onto the graph if verified, and finish with a concise cited report without pausing to ask questions.",
-        "model": "x-ai/grok-4.7",
+        "goal": "Inspect this Ethereum transaction, draw the seed transfer (note the THORChain Router v4 label), run check_thorchain_swap to verify via Midgard and Mempool.space whether it completed an ETH -> BTC cross-chain swap, draw the verified cross-chain swap link onto the graph as a fact if verified, and finish with a concise cited report without pausing to ask questions.",
+        "model": "grok-4.7",
         "mode": "replay"
       }
     },
@@ -42,7 +42,7 @@
     },
     {
       "seq": 3,
-      "t_ms": 2,
+      "t_ms": 3,
       "case_id": "live-thorchain_swap",
       "type": "evidence",
       "data": {
@@ -232,7 +232,7 @@
     },
     {
       "seq": 4,
-      "t_ms": 2,
+      "t_ms": 3,
       "case_id": "live-thorchain_swap",
       "type": "evidence",
       "data": {
@@ -360,7 +360,7 @@
     },
     {
       "seq": 5,
-      "t_ms": 2,
+      "t_ms": 3,
       "case_id": "live-thorchain_swap",
       "type": "tool_result",
       "data": {
@@ -377,22 +377,22 @@
     },
     {
       "seq": 6,
-      "t_ms": 7900,
+      "t_ms": 5003,
       "case_id": "live-thorchain_swap",
       "type": "thought",
       "data": {
         "step": 1,
-        "text": "I'll draw the seed transaction's two native ETH transfers onto the graph from the evidence already fetched, marking both as hypotheses because recipient opening balances are unknown."
+        "text": "I'll draw the seed transaction's verified native transfers first, including the labeled THORChain Router v4 hop, then check whether that ETH deposit completed a cross-chain swap."
       }
     },
     {
       "seq": 7,
-      "t_ms": 7901,
+      "t_ms": 5004,
       "case_id": "live-thorchain_swap",
       "type": "tool_call",
       "data": {
         "step": 1,
-        "call_id": "call-aaf0385f-6268-470c-9890-e08366b1473c-0",
+        "call_id": "call-8bda13b1-3d09-4ba9-a87f-ad521f7eba04-0",
         "tool": "update_graph",
         "args": {
           "ops": [
@@ -401,35 +401,35 @@
               "ev_id": "EV-01",
               "kind": "hypothesis",
               "reason": "unknown_balance",
-              "note": "Outer native transfer in seed tx; recipient opening balance unknown."
+              "note": "Seed outer transfer into THORChain Router v4; recipient opening balance unknown"
             },
             {
               "op": "link",
               "ev_id": "EV-02",
               "kind": "hypothesis",
               "reason": "unknown_balance",
-              "note": "Internal native transfer in same seed tx; recipient opening balance unknown."
+              "note": "Internal forward of the same 0.069 ETH from THORChain Router v4; recipient opening balance unknown"
             },
             {
               "op": "node",
               "node_id": "1:0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445",
               "role": "seed",
               "status": "open",
-              "note": "Seed sender of 0.069 ETH."
+              "note": "Origin of the seed ETH deposit"
             },
             {
               "op": "node",
               "node_id": "1:0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
-              "role": "hop",
+              "role": "bridge",
               "status": "open",
-              "note": "Intermediate recipient that immediately forwarded the same amount."
+              "note": "THORChain Router v4"
             },
             {
               "op": "node",
               "node_id": "1:0xb9b983e45316b925b08b7bb793f3000ea4845dd7",
               "role": "hop",
               "status": "open",
-              "note": "Final ETH recipient in the seed tx; candidate for THORChain inbound vault check."
+              "note": "Internal recipient of the router forward"
             }
           ]
         },
@@ -438,7 +438,7 @@
     },
     {
       "seq": 8,
-      "t_ms": 7901,
+      "t_ms": 5005,
       "case_id": "live-thorchain_swap",
       "type": "graph_patch",
       "data": {
@@ -453,7 +453,7 @@
               "address": "0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445",
               "role": "seed",
               "status": "open",
-              "note": "Seed sender of 0.069 ETH."
+              "note": "Origin of the seed ETH deposit"
             }
           },
           {
@@ -462,9 +462,17 @@
               "id": "1:0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
               "chain": 1,
               "address": "0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
-              "role": "hop",
+              "label": "THORChain Router v4",
+              "label_source": "https://etherscan.io/address/0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
+              "label_tags": [
+                "bridge",
+                "cross-chain",
+                "graphsense-tagpack",
+                "thorchain"
+              ],
+              "role": "bridge",
               "status": "open",
-              "note": "Intermediate recipient that immediately forwarded the same amount."
+              "note": "THORChain Router v4"
             }
           },
           {
@@ -475,7 +483,7 @@
               "address": "0xb9b983e45316b925b08b7bb793f3000ea4845dd7",
               "role": "hop",
               "status": "open",
-              "note": "Final ETH recipient in the seed tx; candidate for THORChain inbound vault check."
+              "note": "Internal recipient of the router forward"
             }
           },
           {
@@ -496,7 +504,7 @@
               "ev_ids": [
                 "EV-01"
               ],
-              "note": "Outer native transfer in seed tx; recipient opening balance unknown."
+              "note": "Seed outer transfer into THORChain Router v4; recipient opening balance unknown"
             }
           },
           {
@@ -517,7 +525,7 @@
               "ev_ids": [
                 "EV-02"
               ],
-              "note": "Internal native transfer in same seed tx; recipient opening balance unknown."
+              "note": "Internal forward of the same 0.069 ETH from THORChain Router v4; recipient opening balance unknown"
             }
           }
         ]
@@ -525,12 +533,12 @@
     },
     {
       "seq": 9,
-      "t_ms": 7901,
+      "t_ms": 5005,
       "case_id": "live-thorchain_swap",
       "type": "tool_result",
       "data": {
         "step": 1,
-        "call_id": "call-aaf0385f-6268-470c-9890-e08366b1473c-0",
+        "call_id": "call-8bda13b1-3d09-4ba9-a87f-ad521f7eba04-0",
         "tool": "update_graph",
         "ok": true,
         "summary": "3 nodes, 2 edges",
@@ -539,12 +547,22 @@
     },
     {
       "seq": 10,
-      "t_ms": 9724,
+      "t_ms": 6082,
+      "case_id": "live-thorchain_swap",
+      "type": "thought",
+      "data": {
+        "step": 2,
+        "text": "The seed edges are on the graph. Next I\u2019ll verify whether this Ethereum deposit completed an ETH to BTC THORChain swap via Midgard and Mempool.space."
+      }
+    },
+    {
+      "seq": 11,
+      "t_ms": 6083,
       "case_id": "live-thorchain_swap",
       "type": "tool_call",
       "data": {
         "step": 2,
-        "call_id": "call-058c15b5-ff9c-434a-a0b2-9a40c5782810-1",
+        "call_id": "call-52a88d8a-b063-4144-b2d9-26272c5726b8-1",
         "tool": "check_thorchain_swap",
         "args": {
           "tx_hash": "0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f"
@@ -553,8 +571,8 @@
       }
     },
     {
-      "seq": 11,
-      "t_ms": 9727,
+      "seq": 12,
+      "t_ms": 6089,
       "case_id": "live-thorchain_swap",
       "type": "evidence",
       "data": {
@@ -878,13 +896,13 @@
       }
     },
     {
-      "seq": 12,
-      "t_ms": 9727,
+      "seq": 13,
+      "t_ms": 6090,
       "case_id": "live-thorchain_swap",
       "type": "tool_result",
       "data": {
         "step": 2,
-        "call_id": "call-058c15b5-ff9c-434a-a0b2-9a40c5782810-1",
+        "call_id": "call-52a88d8a-b063-4144-b2d9-26272c5726b8-1",
         "tool": "check_thorchain_swap",
         "ok": true,
         "summary": "Verified THORChain swap: 0.069 ETH \u2192 221,535 sat BTC (bc1q2p\u20268hnr, tx 1975ef8a78\u2026:0).",
@@ -894,23 +912,23 @@
       }
     },
     {
-      "seq": 13,
-      "t_ms": 13878,
+      "seq": 14,
+      "t_ms": 10429,
       "case_id": "live-thorchain_swap",
       "type": "thought",
       "data": {
         "step": 3,
-        "text": "The swap verified. I'll draw the ETH to BTC cross-chain link as a fact and close the report."
+        "text": "Midgard and Mempool.space verified a completed ETH to BTC swap. I\u2019ll add that cross-chain edge as a fact and close the seed nodes."
       }
     },
     {
-      "seq": 14,
-      "t_ms": 13879,
+      "seq": 15,
+      "t_ms": 10429,
       "case_id": "live-thorchain_swap",
       "type": "tool_call",
       "data": {
         "step": 3,
-        "call_id": "call-62edd32d-5b33-4448-aead-67d0a58a6231-2",
+        "call_id": "call-748c1314-9b5d-4459-8ffc-1cf1f02d368b-2",
         "tool": "update_graph",
         "args": {
           "ops": [
@@ -918,35 +936,35 @@
               "op": "link",
               "ev_id": "EV-03",
               "kind": "fact",
-              "note": "Verified THORChain ETH->BTC swap: Midgard + Mempool.space matched memo destination, amounts, and confirmed Bitcoin output."
+              "note": "Verified THORChain ETH -> BTC swap: 0.069 ETH inbound matched to confirmed Bitcoin output"
             },
             {
               "op": "node",
               "node_id": "1:0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445",
               "role": "seed",
               "status": "done",
-              "note": "Seed sender; verified THORChain inbound originator of 0.069 ETH."
+              "note": "Deposited 0.069 ETH that completed a verified THORChain swap to BTC"
+            },
+            {
+              "op": "node",
+              "node_id": "1:0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
+              "role": "bridge",
+              "status": "done",
+              "note": "THORChain Router v4 received and internally forwarded the deposit"
             },
             {
               "op": "node",
               "node_id": "btc:bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr",
               "role": "suspect",
               "status": "open",
-              "note": "Verified BTC destination of the completed THORChain swap (vout 0)."
-            },
-            {
-              "op": "node",
-              "node_id": "1:0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
-              "role": "hop",
-              "status": "done",
-              "note": "Intermediate hop in the seed tx that forwarded the same 0.069 ETH."
+              "note": "Verified Bitcoin destination of the THORChain swap; no further BTC tracing in scope"
             },
             {
               "op": "node",
               "node_id": "1:0xb9b983e45316b925b08b7bb793f3000ea4845dd7",
-              "role": "bridge",
+              "role": "hop",
               "status": "done",
-              "note": "On-chain ETH recipient in the seed tx; inbound side of the verified THORChain swap path."
+              "note": "Internal recipient of the router forward of the same 0.069 ETH"
             }
           ]
         },
@@ -954,8 +972,8 @@
       }
     },
     {
-      "seq": 15,
-      "t_ms": 13879,
+      "seq": 16,
+      "t_ms": 10430,
       "case_id": "live-thorchain_swap",
       "type": "graph_patch",
       "data": {
@@ -970,7 +988,7 @@
               "address": "0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445",
               "role": "seed",
               "status": "done",
-              "note": "Seed sender; verified THORChain inbound originator of 0.069 ETH."
+              "note": "Deposited 0.069 ETH that completed a verified THORChain swap to BTC"
             }
           },
           {
@@ -981,7 +999,7 @@
               "address": "bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr",
               "role": "suspect",
               "status": "open",
-              "note": "Verified BTC destination of the completed THORChain swap (vout 0)."
+              "note": "Verified Bitcoin destination of the THORChain swap; no further BTC tracing in scope"
             }
           },
           {
@@ -990,9 +1008,17 @@
               "id": "1:0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
               "chain": 1,
               "address": "0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
-              "role": "hop",
+              "label": "THORChain Router v4",
+              "label_source": "https://etherscan.io/address/0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146",
+              "label_tags": [
+                "bridge",
+                "cross-chain",
+                "graphsense-tagpack",
+                "thorchain"
+              ],
+              "role": "bridge",
               "status": "done",
-              "note": "Intermediate hop in the seed tx that forwarded the same 0.069 ETH."
+              "note": "THORChain Router v4 received and internally forwarded the deposit"
             }
           },
           {
@@ -1001,9 +1027,9 @@
               "id": "1:0xb9b983e45316b925b08b7bb793f3000ea4845dd7",
               "chain": 1,
               "address": "0xb9b983e45316b925b08b7bb793f3000ea4845dd7",
-              "role": "bridge",
+              "role": "hop",
               "status": "done",
-              "note": "On-chain ETH recipient in the seed tx; inbound side of the verified THORChain swap path."
+              "note": "Internal recipient of the router forward of the same 0.069 ETH"
             }
           },
           {
@@ -1025,20 +1051,20 @@
               "ev_ids": [
                 "EV-03"
               ],
-              "note": "Verified THORChain ETH->BTC swap: Midgard + Mempool.space matched memo destination, amounts, and confirmed Bitcoin output."
+              "note": "Verified THORChain ETH -> BTC swap: 0.069 ETH inbound matched to confirmed Bitcoin output"
             }
           }
         ]
       }
     },
     {
-      "seq": 16,
-      "t_ms": 13880,
+      "seq": 17,
+      "t_ms": 10430,
       "case_id": "live-thorchain_swap",
       "type": "tool_result",
       "data": {
         "step": 3,
-        "call_id": "call-62edd32d-5b33-4448-aead-67d0a58a6231-2",
+        "call_id": "call-748c1314-9b5d-4459-8ffc-1cf1f02d368b-2",
         "tool": "update_graph",
         "ok": true,
         "summary": "4 nodes, 1 edge",
@@ -1046,12 +1072,12 @@
       }
     },
     {
-      "seq": 17,
-      "t_ms": 20307,
+      "seq": 18,
+      "t_ms": 22216,
       "case_id": "live-thorchain_swap",
       "type": "report",
       "data": {
-        "markdown": "## Facts\n- The seed transaction `0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f` (Ethereum, block 26657150, 2026-12-18T12:10:59Z) contains an outer native transfer of **0.069 ETH** from `0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445` to `0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146` [EV-01].\n- The same transaction contains an internal native transfer of **0.069 ETH** from `0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146` to `0xb9b983e45316b925b08b7bb793f3000ea4845dd7` [EV-02].\n- Midgard and Mempool.space verify that this inbound ETH transfer completed an ETH \u2192 BTC THORChain swap: **0.069 ETH** in, Bitcoin output **221535 sats** at `bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr` (txid `1975ef8a785cc162f451a638f834db43f5f0c67aaa5b3b1b728bdfc9fd5c26c6`, vout 0) [EV-03]. That cross-chain edge is drawn as a fact.\n\n## Hypotheses\n- Both on-chain ETH legs are drawn as hypotheses only because recipient opening balances were null (`unknown_balance`), not because the transfers themselves are unverified [EV-01, EV-02]. The swap verification does not depend on those opening balances.\n- `0xb9b983e45316b925b08b7bb793f3000ea4845dd7` is treated as the THORChain inbound-side hop because it is the final ETH recipient in the verified swap transaction; no label was returned for that address.\n\n## Open questions\n- No further Bitcoin spends from `bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr` were traced; that address remains an open endpoint.\n- Address labels for the ETH sender, intermediate hop, and BTC destination were not returned by the tools, so entity attribution is unresolved.",
+        "markdown": "## Facts\n- Seed transaction `0xd6c5fee6eb90e6485cf672db6e11eccaa52bad70f2c3ce11dbe7fed1b9862e3f` (Ethereum, block 26657150, 2026-12-18T12:10:59Z) contains an outer native transfer of **0.069 ETH** (`69000000000000000` wei) from `0xc4f3ea9a57445b7909a5f825a9fdf8fa5bff3445` to `0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146`, labeled **THORChain Router v4** (tags: bridge, cross-chain, thorchain). Recipient opening balance was null [EV-01].\n- The same transaction internally forwards the same **0.069 ETH** from THORChain Router v4 to `0xb9b983e45316b925b08b7bb793f3000ea4845dd7`. That recipient\u2019s opening balance was also null [EV-02].\n- Midgard plus Mempool.space verify that this inbound deposit completed an **ETH \u2192 BTC** THORChain swap. The matched Bitcoin output is tx `1975ef8a785cc162f451a638f834db43f5f0c67aaa5b3b1b728bdfc9fd5c26c6` vout 0, address `bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr`, amount **221535 sats**. That cross-chain edge is drawn as a fact [EV-03].\n\n## Hypotheses\n- The Ethereum edges [EV-01] and [EV-02] are drawn as hypotheses with reason `unknown_balance` because both recipient opening balances were null, so an isolated-credit claim is not supported. The internal router forward does not by itself identify a customer cash-out; the verified disposition of the 0.069 ETH deposit is the Bitcoin output in [EV-03].\n\n## Open questions\n- No further tracing of `bc1q2p8a7n5tv7zkasm0kdjnx6cew9gkuguhp08hnr` was in scope, and that address has no public label in the swap evidence [EV-03].\n- The internal hop to `0xb9b983e45316b925b08b7bb793f3000ea4845dd7` was not expanded; it is consistent with router handling of the same deposit already accounted for by the verified swap [EV-02][EV-03].",
         "citations": [
           {
             "ev_id": "EV-01",
@@ -1069,16 +1095,16 @@
       }
     },
     {
-      "seq": 18,
-      "t_ms": 20308,
+      "seq": 19,
+      "t_ms": 22247,
       "case_id": "live-thorchain_swap",
       "type": "case_finished",
       "data": {
         "status": "done",
         "steps": 4,
-        "duration_ms": 20308,
-        "tokens": 20436,
-        "cost_usd": 0.026108
+        "duration_ms": 22247,
+        "tokens": 31770,
+        "cost_usd": 0.042448
       }
     }
   ]

@@ -1,5 +1,16 @@
 # Changelog
 
+## V1.3 — GraphSense TagPack YAML & Official xAI SDK Grok 4.7 Recordings · 2026-12-18
+
+- **GraphSense TagPack YAML (`backend/forensics/labels.py`, `backend/data/tagpack_vienna.yaml`):**
+  - Added native GraphSense TagPack YAML parser (`AttributionStore.parse_tagpack_yaml`) overlaying `*.yaml` tagpacks onto `labels.json` with full `source`/`lastmod` provenance and tag merging (1,277+ sourced attributions including `THORChain Router v4` on Ethereum and Stars Arena on Avalanche).
+- **Official `xai-sdk` `grok-4.7` Live Runs (`recordings/`):**
+  - Re-recorded `recordings/ronin.json` (with live server-side `x_keyword_search` / `x_search` + `web_search` citations) and `recordings/thorchain_swap.json` (with `THORChain Router v4` GraphSense TagPack attribution) directly on official `api.x.ai` (`xai-sdk`, `grok-4.7`).
+  - Added `pyyaml` to `pyproject.toml`, verified Olostep live OSINT integration, and synced `.env.example`, `docs/backend.md`, and `README.md`.
+- **Verified:**
+  - `pytest -v`: **48 passed** (including GraphSense TagPack YAML overlay & Olostep availability tests).
+  - `tsc --strict --noEmit`: 100% pass across `contract/types.ts` and all 3 real `recordings/*.json`.
+
 ## V1.2 — Live Grok 4.7 Verification, Real Recordings, Address Seed, ERC-20 & Web OSINT · 2026-12-18
 
 - **Live Grok 4.7 Verification & Real Recordings (`recordings/`):**

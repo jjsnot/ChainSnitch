@@ -293,3 +293,19 @@ def test_olostep_osint_client_unwraps_json_content(tmp_path: Path):
     assert client.is_available is True
 
 
+def test_graphsense_tagpack_yaml_overlay_and_thorchain_router_label():
+    settings = get_settings()
+    store = AttributionStore.from_file(settings.labels_path)
+    thor = store.lookup(1, "0xd37bbe5744d730a1d98d8dc97c42f0ca46ad7146")
+    assert thor is not None
+    assert "THORChain" in thor.label
+    assert "graphsense-tagpack" in thor.tags
+    assert store.infer_role(thor) == "bridge"
+
+    ronin = store.lookup(1, "0x098b716b8aaf21512996dc57eb0615e2383e2f96")
+    assert ronin is not None
+    assert "ofac-sanctioned" in ronin.tags
+    assert "graphsense-tagpack" in ronin.tags
+
+
+
