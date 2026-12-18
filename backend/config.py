@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     olostep_api_key: str = ""
 
     max_steps: int = 30
+    max_scan_pages: int = 8
     case_timeout_seconds: float = 120.0
     max_tokens: int = 120_000
     data_dir: Path = ROOT_DIR / "data"

@@ -129,16 +129,14 @@ class XaiSdkSession:
                 )
                 final_chat.append(
                     xai_user(
-                        "Stop investigating now. Write the final Markdown report "
-                        "(Facts, Hypotheses, Open questions) citing only existing [EV-xx] IDs."
+                        "Stop investigating. Output the lang line and supported report predicates with [EV-xx] IDs only."
                     )
                 )
                 response = await final_chat.sample()
             else:
                 self._chat.append(
                     xai_user(
-                        "Stop investigating now. Write the final Markdown report "
-                        "(Facts, Hypotheses, Open questions) with NO tool calls."
+                        "Stop investigating. Output the lang line and supported report predicates with [EV-xx] IDs only."
                     )
                 )
                 response = await self._chat.sample()

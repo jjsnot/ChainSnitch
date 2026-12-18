@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from backend.forensics.cache import UpstreamError
+from backend.forensics.events import dex_swaps
+from backend.harness.audit import audit, rank_branches, reconcile
 from backend.forensics.evidence import evm_address, evm_tx_hash, short_address
 from backend.forensics.labels import AttributionStore
 from backend.forensics.osint import OsintClient
@@ -37,7 +41,15 @@ class ExploreAddressArgs(BaseModel):
     to_block: int | None = Field(default=None, ge=0)
     limit: int = Field(default=10, ge=1, le=25)
     cursor: str | None = None
-    include_erc20: bool = False
+    include_erc20: bool = True
+
+
+class AuditArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class FollowArgs(AuditArgs):
+    to_block: int | None = Field(default=None, ge=0)
 
 
 class WebSearchArgs(BaseModel):
@@ -153,7 +165,7 @@ CLIENT_TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "inspect_tx",
         "description": (
             "Inspect a single Ethereum (chain 1) or Avalanche C-Chain (chain 43114) transaction. "
-            "Returns every non-zero native outer and internal transfer with exact wei amounts, "
+            "Returns native and ERC-20 Transfer logs, DEX Swap matches, exact base units, "
             "verified recipient opening balance before the transfer (or null), and sourced address labels. "
             "Assigns an immutable ev_id to each movement."
         ),
@@ -177,7 +189,7 @@ CLIENT_TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "explore_address",
         "description": (
-            "List native transfers (normal and internal) for an EVM address in ascending block order, "
+            "Automatically paginate native and ERC-20 transfers for an EVM address in ascending block order, "
             "enriched with exact wei amounts, recipient opening balances, labels and ev_id records. "
             "Use from_block/to_block and cursor to paginate cleanly."
         ),
@@ -216,12 +228,22 @@ CLIENT_TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "include_erc20": {
                     "type": "boolean",
-                    "description": "Set true to also include ERC-20 token transfers (USDT, USDC, etc.). Default false.",
+                    "description": "Default true. Disable only for an explicitly native-only investigation.",
                 },
             },
             "required": ["chain", "address"],
             "additionalProperties": False,
         },
+    },
+    {
+        "name": "follow_best_branch",
+        "description": "Automatically select and scan the strongest unexplored recipient from its first observed block. Optional inclusive end block.",
+        "parameters": FollowArgs.model_json_schema(),
+    },
+    {
+        "name": "audit_trace",
+        "description": "Check seed connectivity, missing links, incomplete pagination and observed per-node balances by contract. Excludes fees.",
+        "parameters": AuditArgs.model_json_schema(),
     },
     {
         "name": "web_search",
@@ -369,6 +391,8 @@ class ToolExecutor:
         thorchain: ThorchainClient,
         labels: AttributionStore,
         osint: OsintClient | None = None,
+        max_scan_pages: int = 8,
+        timeout_seconds: float = 120,
     ):
         self.store = store
         self.routescan = routescan
@@ -376,6 +400,9 @@ class ToolExecutor:
         self.labels = labels
         self.osint = osint
         self._question_counter = 0
+        self.pending_scans: dict[tuple, dict] = {}
+        self.max_scan_pages = max(1, max_scan_pages)
+        self.timeout_ms = int(timeout_seconds * 1000)
 
     def _compact_transfer(self, ev_id: str, item: EnrichedTransfer) -> dict[str, Any]:
         t = item.transfer
@@ -389,6 +416,9 @@ class ToolExecutor:
             "tx_index": t.tx_index,
             "timestamp": t.timestamp,
             "internal_row": t.internal_row,
+            "token_contract": t.token_contract,
+            "token_decimals": t.token_decimals,
+            "log_index": t.log_index,
             "from": t.sender,
             "from_node_id": f"{t.chain}:{t.sender}",
             "from_label": from_attr.label if from_attr else None,
@@ -447,6 +477,13 @@ class ToolExecutor:
                 outcome = await self._run_inspect_tx(args_dict)
             elif tool_name == "explore_address":
                 outcome = await self._run_explore_address(args_dict)
+            elif tool_name == "follow_best_branch":
+                outcome = await self._follow_best_branch(args_dict)
+            elif tool_name == "audit_trace":
+                AuditArgs.model_validate(args_dict)
+                review = audit(self.store)
+                outcome = ToolOutcome(True, f"Connected: {review.connected}. {len(review.balances)} balances.",
+                                      [], review.model_dump(exclude_none=True))
             elif tool_name == "check_thorchain_swap":
                 outcome = await self._run_check_thorchain_swap(args_dict)
             elif tool_name == "web_search":
@@ -461,7 +498,7 @@ class ToolExecutor:
                     summary=f"Unknown tool '{tool_name}'",
                     ev_ids=[],
                     payload={},
-                    error=f"Unknown tool '{tool_name}'. Available tools: inspect_tx, explore_address, check_thorchain_swap, web_search, update_graph, ask_investigator.",
+                    error=f"Unknown tool '{tool_name}'. Available tools: inspect_tx, explore_address, follow_best_branch, audit_trace, check_thorchain_swap, web_search, update_graph, ask_investigator.",
                 )
         except ValidationError as exc:
             first = exc.errors()[0]
@@ -498,8 +535,19 @@ class ToolExecutor:
             ev_ids.append(ev.ev_id)
             transfers_out.append(self._compact_transfer(ev.ev_id, item))
 
+        swaps = []
+        if items:
+            receipt = items[0].raw.get("receipt", {}).get("result") or {}
+            legs = {eid: item.transfer for eid, item in zip(ev_ids, items, strict=True)}
+            for swap in dex_swaps(receipt, legs):
+                # Use this inspection's receipt even when the first transfer was
+                # originally indexed via an address query.
+                ev = self.store.record_dex_swap(swap, items[0])
+                ev_ids.append(ev.ev_id)
+                swaps.append({"ev_id": ev.ev_id, **swap})
+
         if not transfers_out:
-            summary = f"Transaction {short_address(tx_hash_norm)} succeeded with 0 native value movements."
+            summary = f"Transaction {short_address(tx_hash_norm)} succeeded with 0 value movements."
         elif len(transfers_out) == 1:
             tr = transfers_out[0]
             bal = tr["recipient_opening_balance_wei"]
@@ -510,60 +558,109 @@ class ToolExecutor:
         else:
             last = transfers_out[-1]
             summary = (
-                f"{len(transfers_out)} native movements in {short_address(tx_hash_norm)} "
+                f"{len(transfers_out)} movements in {short_address(tx_hash_norm)} "
                 f"(last: {last['amount']} → {last['to_label'] or short_address(last['to'])})."
             )
 
         return ToolOutcome(
             ok=True,
-            summary=summary,
+            summary=summary + (f" {len(swaps)} DEX Swap event(s)." if swaps else ""),
             ev_ids=ev_ids,
-            payload={"chain": args.chain, "tx_hash": tx_hash_norm, "transfers": transfers_out},
+            payload={"chain": args.chain, "tx_hash": tx_hash_norm, "transfers": transfers_out,
+                     "dex_swaps": swaps, "ranked_branches": rank_branches(self.store)},
         )
 
     async def _run_explore_address(self, args_dict: dict[str, Any]) -> ToolOutcome:
         args = ExploreAddressArgs.model_validate(args_dict)
         addr = evm_address(args.address)
-        page = await self.routescan.explore_address(
-            args.chain,
-            addr,
-            direction=args.direction,
-            from_block=args.from_block,
-            to_block=args.to_block,
-            limit=args.limit,
-            cursor=args.cursor,
-            include_erc20=args.include_erc20,
-        )
+        node_id = f"{args.chain}:{addr}"
+        key = (node_id, args.direction, args.from_block, args.to_block, args.include_erc20)
+        scope = f"{node_id} {args.direction} [{args.from_block or 0}..{args.to_block if args.to_block is not None else 'latest'}]"
+        cursor = args.cursor
+        if cursor is not None and cursor != self.pending_scans.get(key, {}).get("cursor"):
+            raise ValueError("Cursor does not match an outstanding search with these filters")
+        warnings: set[str] = set()
+        transfers: dict[str, dict] = {}
+        visited = set()
+        pages = matched = 0
+        # The model cannot silently finish after seeing only a first page.
+        while pages < self.max_scan_pages:
+            if node_id in self.store.nodes and self.store.nodes[node_id].status == "pruned":
+                warnings.add("branch pruned")
+                break
+            if self.store.stop_requested or self.store.elapsed_ms >= self.timeout_ms:
+                warnings.add("case stopped or timed out")
+                break
+            visited.add(cursor)
+            try:
+                async with asyncio.timeout((self.timeout_ms - self.store.elapsed_ms) / 1000):
+                    page = await self.routescan.explore_address(
+                        args.chain, addr, direction=args.direction, from_block=args.from_block,
+                        to_block=args.to_block, limit=args.limit, cursor=cursor,
+                        include_erc20=args.include_erc20,
+                    )
+            except (TimeoutError, UpstreamError, ValueError) as exc:
+                warnings.add(str(exc) or "scan timed out")
+                if not pages:
+                    self.pending_scans.pop(key, None)
+                    self.store.incomplete_scans[key] = f"{scope}: scan failed"
+                    raise
+                break
+            pages += 1
+            matched = page.total_matched
+            warnings.update(page.warnings)
+            for item in page.items:
+                ev, _ = self.store.record_transfer(item)
+                transfers[ev.ev_id] = self._compact_transfer(ev.ev_id, item)
+            cursor = page.next_cursor
+            if cursor in visited and cursor is not None:
+                warnings.add("repeated cursor")
+                break
+            if cursor is None:
+                break
 
-        ev_ids: list[str] = []
-        transfers_out: list[dict[str, Any]] = []
-        for item in page.items:
-            ev, _ = self.store.record_transfer(item)
-            ev_ids.append(ev.ev_id)
-            transfers_out.append(self._compact_transfer(ev.ev_id, item))
-
+        if args.cursor and "source gap" in self.store.incomplete_scans.get(key, ""):
+            warnings.add("earlier source gap")
+        if cursor is not None and "repeated cursor" not in warnings and pages == self.max_scan_pages:
+            self.pending_scans[key] = args.model_dump(exclude_none=True) | {"cursor": cursor}
+        else:
+            self.pending_scans.pop(key, None)
+        if cursor is not None or warnings:
+            self.store.incomplete_scans[key] = f"{scope}: " + ("source gap" if warnings else "page limit")
+        else:
+            self.store.incomplete_scans.pop(key, None)
+        if args.direction != "in" and pages:
+            self.store.explored.add(node_id)
         attr = self.labels.lookup(args.chain, addr)
-        more_str = f" (next_cursor={page.next_cursor})" if page.next_cursor else ""
-        summary = (
-            f"{len(transfers_out)} of {page.total_matched} native transfers for "
-            f"{attr.label if attr else short_address(addr)}{more_str}."
-        )
+        summary = f"{len(transfers)} transfers for {attr.label if attr else short_address(addr)} across {pages} page(s)."
+        if key in self.store.incomplete_scans:
+            summary += f" Incomplete: {self.store.incomplete_scans[key]}"
+        balances = [b.model_dump(exclude_none=True) for b in reconcile(self.store.evidences) if b.node_id == node_id]
         return ToolOutcome(
-            ok=True,
-            summary=summary,
-            ev_ids=ev_ids,
+            ok=True, summary=summary, ev_ids=list(transfers),
             payload={
-                "chain": args.chain,
-                "address": addr,
-                "label": attr.label if attr else None,
+                "chain": args.chain, "address": addr, "label": attr.label if attr else None,
                 "tags": list(attr.tags) if attr and attr.tags else [],
-                "direction": args.direction,
-                "returned": len(transfers_out),
-                "total_matched": page.total_matched,
-                "next_cursor": page.next_cursor,
-                "transfers": transfers_out,
+                "direction": args.direction, "returned": len(transfers), "pages": pages,
+                "total_matched": matched, "next_cursor": cursor, "complete": key not in self.store.incomplete_scans,
+                "warnings": sorted(warnings), "transfers": list(transfers.values()),
+                "observed_balances": balances, "ranked_branches": rank_branches(self.store),
             },
         )
+
+    async def _follow_best_branch(self, args_dict: dict) -> ToolOutcome:
+        args = FollowArgs.model_validate(args_dict)
+        branches = rank_branches(self.store, 1)
+        if not branches:
+            return ToolOutcome(True, "No unexplored branch.", [], {"selected": None})
+        branch = branches[0]
+        outcome = await self._run_explore_address({
+            "chain": branch["chain"], "address": branch["address"],
+            "from_block": branch["from_block"], "to_block": args.to_block, "direction": "both",
+        })
+        outcome.payload["selected"] = branch
+        outcome.summary = f"Selected {branch['node_id']}. {outcome.summary}"
+        return outcome
 
     async def _run_check_thorchain_swap(self, args_dict: dict[str, Any]) -> ToolOutcome:
         args = CheckThorchainSwapArgs.model_validate(args_dict)
@@ -641,6 +738,7 @@ class ToolExecutor:
             summary=summary,
             ev_ids=ev_ids,
             payload={
+                "evidence_class": "off_chain",
                 "provider": res.provider,
                 "untrusted_summary": res.summary,
                 "sources": sources_out,
@@ -656,6 +754,8 @@ class ToolExecutor:
             "applied": summary,
             "nodes_count": len(self.store.nodes),
             "edges_count": len(self.store.edges),
+            "audit": audit(self.store).model_dump(exclude_none=True),
+            "ranked_branches": rank_branches(self.store),
         }
         if ignored:
             payload["ignored_fields"] = ignored

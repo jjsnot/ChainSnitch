@@ -72,18 +72,18 @@
 
   <template id="case-card">
     <li class="cases__item reveal">
-      <a class="case">
+      <div class="case">
         <svg class="frame" aria-hidden="true"><rect class="frame__rect"/></svg>
         <span class="case__top">
           <span class="case__chain" data-chain></span>
           <span class="case__status" data-status></span>
         </span>
-        <span class="case__goal" data-goal></span>
+        <a class="case__goal" data-goal></a>
         <span class="case__meta">
-          <span class="case__tx" data-tx></span>
+          <a class="case__tx" target="_blank" rel="noopener noreferrer" data-tx></a>
           <span class="case__stats" data-stats></span>
         </span>
-      </a>
+      </div>
     </li>
   </template>
 

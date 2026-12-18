@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node dev/serve.ts",
     "replay": "node dev/replay.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test test/*.test.ts test/*.test.js",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

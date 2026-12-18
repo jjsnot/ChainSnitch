@@ -18,7 +18,7 @@ def test_all_snapshots_have_provenance_and_match_digests():
 def test_native_case(name, seed):
     transfers = read_transfers(name, seed)
     assert sum(t.internal_row is not None for t in transfers) == seed["internal_rows"]
-    t = transfers[-1]
+    t = [item for item in transfers if not item.is_erc20][-1]
     assert (t.block, t.sender, t.recipient, t.amount_wei) == (
         seed["block"],
         seed["sender"],

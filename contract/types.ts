@@ -33,6 +33,9 @@ export interface GraphEdge {
   block?: number;
   timestamp?: string;         // ISO 8601, UTC
   asset?: string;             // "ETH", "AVAX", "BTC", or "ETH -> BTC"
+  token_contract?: string;
+  token_decimals?: number;
+  log_index?: number;
   amount_wei?: string;        // exact integer in smallest unit (wei for EVM, sat for BTC)
   amount?: string;            // display string, e.g. "500 ETH" or "0.069 ETH -> 221,535 sat"
   kind: "fact" | "hypothesis"; // UI: solid vs dashed
@@ -60,7 +63,7 @@ export interface EvidenceSource {
 
 export interface Evidence {
   ev_id: string;              // "EV-01", assigned by the backend, never by Grok
-  kind: "transfer" | "swap" | "balance" | "label" | "page";
+  kind: "transfer" | "swap" | "dex_swap" | "balance" | "label" | "page";
   chain: ChainId;
   title: string;              // one line for the inspector header
   summary: Record<string, string | number | boolean | null>; // human-readable key facts
@@ -73,9 +76,38 @@ export interface CitationCheck {
   ok: boolean;
 }
 
+export interface ClaimCheck {
+  line: number;
+  ev_ids: string[];
+  ok: boolean;
+  reason?: string;
+}
+
+export interface FlowBalance {
+  node_id: string;
+  asset: string;
+  token_contract?: string;
+  incoming: string;
+  outgoing: string;
+  net: string;                // signed, observed movements only, excluding fees
+  status: "balanced" | "net_inflow" | "net_outflow";
+  ev_ids: string[];
+}
+
+export interface TraceAudit {
+  connected: boolean;
+  disconnected_nodes: string[];
+  unbacked_edges: string[];
+  missing_seed_edges: string[];
+  incomplete_scans: string[];
+  balances: FlowBalance[];
+}
+
 export interface ReportData {
   markdown: string;
   citations: CitationCheck[];
+  claims?: ClaimCheck[];
+  audit?: TraceAudit;
 }
 
 export interface QuestionData {

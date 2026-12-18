@@ -134,7 +134,7 @@ class CaseManager:
         configured key for this case only; it is never stored or persisted."""
         tx_hash_norm = evm_tx_hash(req.tx_hash) if req.tx_hash else None
         addr_norm = evm_address(req.address) if req.address else None
-        if not tx_hash_norm and not addr_norm:
+        if bool(tx_hash_norm) == bool(addr_norm):
             raise ValueError("Provide either tx_hash or address")
         case_id = f"case-{uuid.uuid4().hex[:10]}"
         seed_label = f"transaction {tx_hash_norm}" if tx_hash_norm else f"address {addr_norm}"
@@ -287,7 +287,7 @@ def create_app(
         x_xai_key: str | None = Header(default=None, alias="X-XAI-Key"),
     ) -> CaseCreated:
         try:
-            if not body.tx_hash and not body.address:
+            if bool(body.tx_hash) == bool(body.address):
                 raise ValueError("Provide either tx_hash or address")
             if body.tx_hash:
                 evm_tx_hash(body.tx_hash)

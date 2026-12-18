@@ -1,4 +1,4 @@
-"""Native EVM transfers from Routescan's Etherscan-compatible API."""
+"""Native and token EVM transfers from Routescan's Etherscan-compatible API."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.request import urlopen
 
+from .events import number_occurrences, receipt_transfers, token_metadata
 from .cache import CachedHttpClient, CachedResponse, UpstreamError
 from .evidence import (
     Hypothesis,
@@ -102,7 +103,8 @@ def movements(
                     timestamp=row_ts,
                 )
             )
-    return result
+    result.extend(receipt_transfers(chain, receipt, ts))
+    return number_occurrences(result)
 
 
 def balance_url(transfer: Transfer, base_url: str = ROUTESCAN_DEFAULT_BASE) -> str:
@@ -164,7 +166,8 @@ def _isolated_credit(
 def trace_inbound(transfer: Transfer, fetch: Callable[[str], dict] = fetch_json) -> ObservedFact | Hypothesis:
     """Use a block snapshot only when no earlier credit or debit can be seen."""
     if (
-        transfer.internal_row is not None
+        transfer.is_erc20
+        or transfer.internal_row is not None
         or not transfer.block
         or transfer.sender == transfer.recipient
     ):
@@ -199,6 +202,7 @@ class AddressPage:
     items: list[EnrichedTransfer]
     next_cursor: str | None
     total_matched: int
+    warnings: tuple[str, ...] = ()
 
 
 class RoutescanClient:
@@ -334,6 +338,30 @@ class RoutescanClient:
 
         return list(await asyncio.gather(*(enrich_one(t) for t in transfers)))
 
+    @staticmethod
+    def _account_transfer(chain: int, action: str, row: dict, position: int) -> Transfer | None:
+        if row.get("isError") == "1" or row.get("txreceipt_status") == "0":
+            return None
+        value = str(row["value"])
+        if not re.fullmatch(r"[0-9]+", value):
+            raise ValueError("Invalid transfer amount")
+        if not int(value):
+            return None
+        contract = symbol = decimals = log_index = None
+        if action == "tokentx":
+            contract = evm_address(row["contractAddress"])
+            symbol, decimals = token_metadata(chain, contract, row)
+            if row.get("logIndex") is not None:
+                log_index = int(str(row["logIndex"]), 0)
+        return Transfer(
+            chain, evm_tx_hash(row["hash"]), int(row["blockNumber"]),
+            int(row.get("transactionIndex") or 0), evm_address(row["from"]),
+            evm_address(row.get("to") or row.get("contractAddress")), int(value),
+            internal_row=position if action == "txlistinternal" else None,
+            timestamp=iso_from_unix(row.get("timeStamp")), token_contract=contract,
+            token_symbol=symbol, token_decimals=decimals, log_index=log_index,
+        )
+
     async def explore_address(
         self,
         chain: int,
@@ -344,199 +372,122 @@ class RoutescanClient:
         to_block: int | None = None,
         limit: int = 10,
         cursor: str | None = None,
-        include_erc20: bool = False,
+        include_erc20: bool = True,
     ) -> AddressPage:
+        """Merge ordered account streams. Cursor positions count raw rows, including filtered rows."""
         if chain not in (1, 43114):
-            raise ValueError(f"Unsupported chain: {chain}. Use 1 (Ethereum) or 43114 (Avalanche).")
+            raise ValueError("Unsupported chain")
         addr = evm_address(address)
         if direction not in ("in", "out", "both"):
-            raise ValueError("direction must be 'in', 'out', or 'both'")
+            raise ValueError("Invalid direction")
         limit = max(1, min(int(limit), 25))
-        offset_idx = 0
-        if cursor is not None:
-            if not re.fullmatch(r"[0-9]+", str(cursor)):
-                raise ValueError("cursor must be a non-negative integer string")
-            offset_idx = int(cursor)
-
         start = 0 if from_block is None else max(0, int(from_block))
         end = 999_999_999 if to_block is None else int(to_block)
         if end < start:
             raise ValueError("to_block must be >= from_block")
 
-        # Fetch enough rows from Routescan to cover offset + limit cleanly (up to 100 per call).
-        fetch_window = min(max(offset_idx + limit + 25, 100), 1000)
-        normal_url = self._api(
-            chain,
-            f"module=account&action=txlist&address={addr}"
-            f"&startblock={start}&endblock={end}&page=1&offset={fetch_window}&sort=asc",
-        )
-        internal_url = self._api(
-            chain,
-            f"module=account&action=txlistinternal&address={addr}"
-            f"&startblock={start}&endblock={end}&page=1&offset={fetch_window}&sort=asc",
-        )
+        actions = ["txlist", "txlistinternal"] + (["tokentx"] if include_erc20 else [])
+        size = 100
+        positions = dict.fromkeys(actions, 0)
+        matched = 0
+        if cursor:
+            if not re.fullmatch(r"[0-9]{1,10}" + r"(?:\.[0-9]{1,10})" * len(actions), cursor):
+                raise ValueError("Use the next_cursor returned for this search")
+            matched, *offsets = map(int, cursor.split("."))
+            positions.update(zip(actions, offsets, strict=True))
 
-        normal_resp, internal_resp = await asyncio.gather(
-            self.http.get_json(normal_url, cache_predicate=self._is_cacheable_account),
-            self.http.get_json(internal_url, cache_predicate=self._is_cacheable_account),
-        )
+        warnings: set[str] = set()
+        candidates: list[tuple[Transfer, CachedResponse, dict]] = []
+        # Stop at the first full source-page boundary. Looking past it in another
+        # stream can skip an earlier movement, especially for sparse direction filters.
+        streams: dict[str, list[tuple[int, Transfer, CachedResponse, dict]]] = {}
+        ends: dict[str, int] = {}
+        more: set[str] = set()
 
-        normal_rows = self._extract_list(normal_resp, "txlist")
-        internal_rows = self._extract_list(internal_resp, "txlistinternal")
+        async def fetch(action: str, page: int) -> tuple[CachedResponse, list[dict]]:
+            url = self._api(chain, f"module=account&action={action}&address={addr}"
+                            f"&startblock={start}&endblock={end}&page={page}&offset={size}&sort=asc")
+            response = await self.http.get_json(url, cache_predicate=self._is_cacheable_account)
+            rows = self._extract_list(response, action)
+            if any(not isinstance(row, dict) for row in rows):
+                raise UpstreamError(f"Malformed {action} page")
+            return response, rows
 
-        token_resp: CachedResponse | None = None
-        token_rows: list[dict[str, Any]] = []
-        if include_erc20:
-            token_url = self._api(
-                chain,
-                f"module=account&action=tokentx&address={addr}"
-                f"&startblock={start}&endblock={end}&page=1&offset={fetch_window}&sort=asc",
-            )
-            token_resp = await self.http.get_json(
-                token_url, cache_predicate=self._is_cacheable_account
-            )
-            token_rows = self._extract_list(token_resp, "tokentx")
-
-        candidates: list[tuple[Transfer, CachedResponse, dict[str, Any]]] = []
-
-        for row in normal_rows:
-            if row.get("isError") == "1":
-                continue
-            raw_val = str(row.get("value", "0"))
-            if not re.fullmatch(r"[0-9]+", raw_val) or raw_val == "0":
-                continue
-            target = row.get("to") or row.get("contractAddress")
-            if not target or not row.get("from"):
-                continue
-            try:
-                sender = evm_address(row["from"])
-                recipient = evm_address(target)
-                h = evm_tx_hash(row["hash"])
-                blk = int(row["blockNumber"])
-                tx_idx = int(row.get("transactionIndex", 0))
-            except (KeyError, ValueError):
-                continue
-            if not self._matches_direction(addr, sender, recipient, direction):
-                continue
-            t = Transfer(
-                chain=chain,
-                tx_hash=h,
-                block=blk,
-                tx_index=tx_idx,
-                sender=sender,
-                recipient=recipient,
-                amount_wei=int(raw_val),
-                internal_row=None,
-                timestamp=iso_from_unix(row.get("timeStamp")),
-            )
-            candidates.append((t, normal_resp, row))
-
-        # Track per-tx internal row counters for stable keys
-        per_tx_internal_idx: dict[str, int] = {}
-        for row in internal_rows:
-            if row.get("isError") == "1":
-                continue
-            raw_val = str(row.get("value", "0"))
-            if not re.fullmatch(r"[0-9]+", raw_val) or raw_val == "0":
-                continue
-            if not row.get("from") or not row.get("to") or not row.get("hash"):
-                continue
-            try:
-                sender = evm_address(row["from"])
-                recipient = evm_address(row["to"])
-                h = evm_tx_hash(row["hash"])
-                blk = int(row["blockNumber"])
-                tx_idx = int(row.get("transactionIndex") or 0)
-            except (KeyError, ValueError):
-                continue
-            row_i = per_tx_internal_idx.get(h, 0)
-            per_tx_internal_idx[h] = row_i + 1
-            if not self._matches_direction(addr, sender, recipient, direction):
-                continue
-            t = Transfer(
-                chain=chain,
-                tx_hash=h,
-                block=blk,
-                tx_index=tx_idx,
-                sender=sender,
-                recipient=recipient,
-                amount_wei=int(raw_val),
-                internal_row=row_i,
-                timestamp=iso_from_unix(row.get("timeStamp")),
-            )
-            candidates.append((t, internal_resp, row))
-
-        if token_resp is not None and token_rows:
-            per_tx_erc20_idx: dict[str, int] = {}
-            for row in token_rows:
-                raw_val = str(row.get("value", "0"))
-                if not re.fullmatch(r"[0-9]+", raw_val) or raw_val == "0":
-                    continue
-                if not row.get("from") or not row.get("to") or not row.get("hash") or not row.get("contractAddress"):
-                    continue
+        async def load(action: str) -> None:
+            pos = positions[action]
+            page, skip = divmod(pos, size)
+            resp, rows = await fetch(action, page + 1)
+            if len(rows) > size or skip > len(rows):
+                raise UpstreamError(f"Inconsistent {action} page length")
+            ends[action] = page * size + len(rows)
+            if len(rows) == size:
+                more.add(action)
+            # Restore duplicate ordinals if an internal trace or event batch spans pages.
+            prefix: list[dict] = []
+            if page and rows and action != "txlist":
+                first_hash = rows[0].get("hash")
+                for previous in range(page, 0, -1):
+                    _, prior = await fetch(action, previous)
+                    tail = [r for r in prior if r.get("hash") == first_hash]
+                    prefix = tail + prefix
+                    if len(tail) < size:
+                        break
+                    if len(prefix) >= 10000:
+                        raise UpstreamError(f"Unbounded or repeated {action} transaction")
+            valid = []
+            for i, row in enumerate(prefix + rows, start=page * size - len(prefix)):
                 try:
-                    sender = evm_address(row["from"])
-                    recipient = evm_address(row["to"])
-                    token_contract = evm_address(row["contractAddress"])
-                    h = evm_tx_hash(row["hash"])
-                    blk = int(row["blockNumber"])
-                    tx_idx = int(row.get("transactionIndex") or 0)
-                    dec = int(row.get("tokenDecimal") or 18)
-                except (KeyError, ValueError):
+                    t = self._account_transfer(chain, action, row, i)
+                except (KeyError, ValueError, TypeError, OverflowError):
+                    warnings.add(f"{action}: malformed row")
                     continue
-                row_i = per_tx_erc20_idx.get(h, 0)
-                per_tx_erc20_idx[h] = row_i + 1
-                if not self._matches_direction(addr, sender, recipient, direction):
-                    continue
-                t = Transfer(
-                    chain=chain,
-                    tx_hash=h,
-                    block=blk,
-                    tx_index=tx_idx,
-                    sender=sender,
-                    recipient=recipient,
-                    amount_wei=int(raw_val),
-                    internal_row=row_i,
-                    timestamp=iso_from_unix(row.get("timeStamp")),
-                    token_contract=token_contract,
-                    token_symbol=row.get("tokenSymbol"),
-                    token_decimals=dec,
-                )
-                candidates.append((t, token_resp, row))
+                if t is not None:
+                    valid.append((i, t, row))
+            transfers = number_occurrences([t for _, t, _ in valid])
+            streams[action] = [
+                (i, t, resp, row) for (i, _, row), t in zip(valid, transfers, strict=True)
+                if i >= pos and self._matches_direction(addr, t.sender, t.recipient, direction)
+            ]
 
-        candidates.sort(
-            key=lambda item: (
-                item[0].block,
-                item[0].tx_index,
-                -1 if item[0].internal_row is None else item[0].internal_row,
-                item[0].tx_hash,
-            )
-        )
+        results = await asyncio.gather(*(load(a) for a in actions), return_exceptions=True)
+        for action, result in zip(actions, results, strict=True):
+            if isinstance(result, Exception):
+                if action != "tokentx" or not isinstance(result, UpstreamError):
+                    raise result
+                warnings.add(f"tokentx: {result}")
+                streams[action] = []
+                ends[action] = positions[action]
+                more.discard(action)
 
-        total_matched = len(candidates)
-        page_slice = candidates[offset_idx : offset_idx + limit]
-        next_cursor = (
-            str(offset_idx + limit) if (offset_idx + limit) < total_matched else None
-        )
+        def order(action: str) -> tuple:
+            _, t, _, _ = streams[action][0]
+            return t.block, t.tx_index, t.tx_hash, actions.index(action)
 
-        async def enrich_row(
-            entry: tuple[Transfer, CachedResponse, dict[str, Any]]
-        ) -> EnrichedTransfer:
-            t, list_resp, raw_row = entry
-            opening, bal_sources, bal_raw = await self._opening_balance(t)
-            cls = classify(t, opening)
-            raw_bundle: dict[str, Any] = {"transfer_row": raw_row}
-            raw_bundle.update(bal_raw)
-            return EnrichedTransfer(
-                transfer=t,
-                classification=cls,
-                opening_balance_wei=opening,
-                sources=[list_resp.to_source_dict()] + bal_sources,
-                raw=raw_bundle,
-            )
+        while len(candidates) < limit and any(streams.values()):
+            if any(not streams[a] for a in more):
+                break
+            action = min((a for a in actions if streams[a]), key=order)
+            _, t, resp, row = streams[action].pop(0)
+            candidates.append((t, resp, row))
 
-        enriched = list(await asyncio.gather(*(enrich_row(entry) for entry in page_slice)))
-        return AddressPage(items=enriched, next_cursor=next_cursor, total_matched=total_matched)
+        for action in actions:
+            positions[action] = streams[action][0][0] if streams[action] else ends[action]
+        matched += len(candidates)
+        next_cursor = None
+        if more or any(streams.values()):
+            next_cursor = ".".join(map(str, [matched, *positions.values()]))
+
+        async def enrich(entry: tuple[Transfer, CachedResponse, dict]) -> EnrichedTransfer:
+            t, source, row = entry
+            if t.internal_row is None and not t.is_erc20 and row.get("transactionIndex") in ("", None):
+                opening, sources, raw = None, [], {}
+            else:
+                opening, sources, raw = await self._opening_balance(t)
+            return EnrichedTransfer(t, classify(t, opening), opening,
+                                    [source.to_source_dict(), *sources], {"transfer_row": row, **raw})
+
+        items = await asyncio.gather(*(enrich(entry) for entry in candidates))
+        return AddressPage(list(items), next_cursor, matched, tuple(sorted(warnings)))
 
     @staticmethod
     def _extract_list(resp: CachedResponse, action: str) -> list[dict[str, Any]]:

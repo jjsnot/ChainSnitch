@@ -666,3 +666,43 @@ async def test_address_seed_and_token_budget_cap(tmp_path: Path):
             assert len(snap["edges"]) == 1
         await manager.aclose()
 
+
+
+async def test_mandatory_continuation_verifies_final_plan_and_persists_audit(tmp_path: Path):
+    from unittest.mock import AsyncMock
+
+    from backend.forensics.evidence import Transfer, classify
+    from backend.forensics.routescan import AddressPage, EnrichedTransfer
+    from backend.harness.agent import run_case_loop
+
+    settings = _build_test_settings(tmp_path).model_copy(update={"max_scan_pages": 1})
+    a, b, c = ("0x" + i * 40 for i in "123")
+    small = Transfer(1, "0x" + "a"*64, 10, 0, a, b, 1)
+    large = Transfer(1, "0x" + "b"*64, 11, 0, a, c, 50 * 10**18)
+    rs = AsyncMock()
+    rs.explore_address.side_effect = [
+        AddressPage([EnrichedTransfer(small, classify(small, 0), 0, [], {})], "next", 2),
+        AddressPage([EnrichedTransfer(large, classify(large, 0), 0, [], {})], None, 2),
+    ]
+    session = ScriptedSession([
+        ModelTurn(text="lang ru\ntransfer [EV-01]"),
+        ModelTurn(text="Проверяю вторую страницу.", client_tool_calls=[
+            ToolInvocation("graph", "update_graph", {"ops": [
+                {"op": "link", "ev_id": "EV-01", "kind": "fact"},
+                {"op": "link", "ev_id": "EV-02", "kind": "fact"},
+            ]}),
+        ]),
+        ModelTurn(text="lang ru\ntransfer [EV-02]\ntransfer [EV-01]\n999 ETH [EV-02]"),
+    ])
+    labels = AttributionStore()
+    path = tmp_path / "trace.jsonl"
+    store = CaseStore("trace", 1, seed_address=a, labels=labels, goal="Проследи переводы", jsonl_path=path)
+    await run_case_loop(store, settings, rs, None, labels, session_factory=lambda *_: session)
+    assert store.status == "done"
+    assert rs.explore_address.await_count == 2 and rs.explore_address.call_args.kwargs["cursor"] == "next"
+    assert rs.explore_address.call_args.kwargs["include_erc20"]
+    assert store.report.audit.connected and not store.report.audit.incomplete_scans
+    assert "50 ETH" in store.report.markdown and "999 ETH" not in store.report.markdown
+    assert "Ончейн-факты" in store.report.markdown
+    assert [c.ok for c in store.report.claims] == [True, True, False]
+    assert CaseStore.rebuild_from_jsonl(path, labels).report == store.report

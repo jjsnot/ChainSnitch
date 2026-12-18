@@ -5,6 +5,7 @@
 import { caseApi } from "/src/api.ts";
 import { applyEvent, emptyCase } from "/src/contract.ts";
 import { GraphView, esc, short } from "/graph.js";
+import { addMissingTxLinks, linkTxIds, txUrl } from "./transactions.js";
 import { renderMarkdown } from "/markdown.js";
 import { pulseFrom } from "/raster.js";
 import { ReplayPlayer } from "/replay-player.js";
@@ -22,7 +23,7 @@ const params = new URLSearchParams(location.search);
 const urlId = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() ?? "");
 const replayName = params.get("replay");
 
-const CHAINS = { 1: "ETH", 43114: "AVAX" };
+const CHAINS = { 1: "ETH", 43114: "AVAX", btc: "BTC" };
 const STATE_LABEL = { running: "Running", waiting: "Needs you", done: "Done", stopped: "Stopped", error: "Error" };
 
 /** @type {CaseSnapshot} */ let state = emptyCase(urlId || "case");
@@ -32,7 +33,7 @@ const STATE_LABEL = { running: "Running", waiting: "Needs you", done: "Done", st
 /** @type {Map<string, HTMLElement>} */ const questionCards = new Map();
 /** @type {any} */ let started = null;
 /** @type {any} */ let finished = null;
-/** @type {{markdown: string, citations: {ev_id: string, ok: boolean}[]} | null} */ let report = null;
+/** @type {import("/src/contract.ts").ReportData | null} */ let report = null;
 /** @type {{kind: "node" | "edge" | "evidence", id: string} | null} */ let selection = null;
 let tab = "details";
 let loading = true;
@@ -150,6 +151,7 @@ function toolRow(e) {
   Object.assign(li, { call, result });
   const state = result ? (result.ok ? "ok" : "error") : "pending";
   const row = li;
+  const network = call?.args?.chain ?? started?.chain ?? 1;
   stick(() => {
     row.dataset.state = state;
     row.innerHTML =
@@ -158,10 +160,10 @@ function toolRow(e) {
         `<span class="ev__head"><span class="ev__tag ev__tag--tool">${esc((call ?? result).tool)}</span>` +
         `<span class="pill pill--${state}">${state === "pending" ? "running" : state}</span>` +
         `<time>${fmtTime(e.t_ms)}</time></span>` +
-        `<span class="ev__summary">${esc(result ? (result.error ?? result.summary) : "Calling…")}</span>` +
+        `<span class="ev__summary">${linkTxIds(esc(result ? (result.error ?? result.summary) : "Calling…"), network)}</span>` +
         (result?.ev_ids?.length ? `<span class="ev__chips">${evChips(result.ev_ids)}</span>` : "") +
       `</summary>` +
-      `<pre class="ev__args">${esc(JSON.stringify(call?.args ?? {}, null, 2))}</pre>` +
+      `<pre class="ev__args">${linkTxIds(esc(JSON.stringify(call?.args ?? {}, null, 2)), network)}</pre>` +
       `</details>`;
   });
 }
@@ -210,10 +212,20 @@ function handle(event) {
   switch (event.type) {
     case "case_started":
       started = event.data;
-      logRow("ev--start", head("Case started", event) + `<p class="ev__text">${esc(event.data.goal)}</p>`, event);
+      if (state.seed_tx) {
+        const href = txUrl(state.chain, state.seed_tx);
+        if (href) {
+          const code = $("[data-seed-hash]");
+          const link = document.createElement("a");
+          Object.assign(link, { href, className: "tx-link", target: "_blank", rel: "noopener noreferrer" });
+          code.replaceWith(link);
+          link.append(code);
+        }
+      }
+      logRow("ev--start", head("Case started", event) + `<p class="ev__text">${linkTxIds(esc(event.data.goal), state.chain)}</p>`, event);
       break;
     case "thought":
-      logRow("ev--thought", head(`Step ${event.data.step}`, event) + `<p class="ev__text">${esc(event.data.text)}</p>`, event);
+      logRow("ev--thought", head(`Step ${event.data.step}`, event) + `<p class="ev__text">${linkTxIds(esc(event.data.text), state.chain)}</p>`, event);
       break;
     case "tool_call":
     case "tool_result":
@@ -233,7 +245,7 @@ function handle(event) {
       const target = d.node_id ? state.nodes.find(n => n.id === d.node_id) : undefined;
       logRow("ev--steer",
         head("You", event, `<span class="ev__action">${esc(d.action.replace("_", " "))}</span>`) +
-        (d.text ? `<p class="ev__text">${esc(d.text)}</p>` : "") +
+        (d.text ? `<p class="ev__text">${linkTxIds(esc(d.text), state.chain)}</p>` : "") +
         (target ? `<button type="button" class="link" data-node="${esc(target.id)}">${esc(target.label ?? short(target.address))}</button>` : ""),
         event);
       const card = d.question_id && questionCards.get(d.question_id);
@@ -251,7 +263,8 @@ function handle(event) {
       questionCard(event);
       break;
     case "report":
-      report = event.data;
+      report = event.data.audit ? event.data :
+        { ...event.data, markdown: addMissingTxLinks(event.data.markdown, evidence) };
       logRow("ev--report", head("Report ready", event) + `<button type="button" class="btn btn--primary btn--sm" data-open-report>Open report</button>`, event);
       if (!loading) pulseFrom($(".bar [data-open-report]"));
       break;
@@ -287,8 +300,8 @@ function renderHeader() {
     mode.textContent = started.mode === "replay" ? "REPLAY" : "LIVE";
     mode.dataset.kind = started.mode;
     $("[data-seed]").hidden = false;
-    $("[data-seed-hash]").textContent = short(started.seed.tx_hash);
-    $("[data-seed-hash]").title = started.seed.tx_hash;
+    $("[data-seed-hash]").textContent = short(state.seed_tx ?? state.seed_address);
+    $("[data-seed-hash]").title = state.seed_tx ?? state.seed_address;
     $("[data-model]").textContent = started.model;
     $("[data-goal]").textContent = started.goal;
     $("[data-goal]").title = started.goal;
@@ -429,7 +442,7 @@ function nodeView(n) {
       (n.label_source ? row("label source", esc(n.label_source)) : "") +
       row("role", esc(n.role)) + row("status", esc(n.status)) +
     `</dl>` +
-    (n.note ? `<p class="insp-note">${esc(n.note)}</p>` : "") +
+    (n.note ? `<p class="insp-note">${linkTxIds(esc(n.note), n.chain)}</p>` : "") +
     `<div class="insp-actions">` +
       `<button type="button" class="btn btn--ghost btn--sm" data-act="deep_dive" data-node-act="${esc(n.id)}">Deep Dive</button>` +
       `<button type="button" class="btn btn--ghost btn--sm" data-act="prune" data-node-act="${esc(n.id)}">Prune</button>` +
@@ -457,13 +470,15 @@ function edgeView(e) {
     `<dl class="kvs">` +
       row("amount_wei", `<code class="wrap">${esc(e.amount_wei)}</code>`, e.amount_wei) +
       row("asset", esc(e.asset)) +
-      row("tx_hash", `<code class="wrap">${esc(e.tx_hash)}</code>`, e.tx_hash) +
+      (e.token_contract ? row("token_contract", `<code class="wrap">${esc(e.token_contract)}</code>`, e.token_contract) : "") +
+      (e.tx_hash ? row("tx_hash", `<code class="wrap">${linkTxIds(esc(e.tx_hash), e.chain)}</code>`, e.tx_hash) : "") +
+      (e.target_tx_hash ? row("target_tx_hash", `<code class="wrap">${linkTxIds(esc(e.target_tx_hash), e.target_chain ?? e.chain)}</code>`, e.target_tx_hash) : "") +
       row("block", esc(String(e.block))) +
       row("timestamp", esc(e.timestamp)) +
       row("kind", esc(e.kind)) +
       (e.reason ? row("reason", esc(e.reason)) : "") +
     `</dl>` +
-    (e.note ? `<p class="insp-note">${esc(e.note)}</p>` : "") +
+    (e.note ? `<p class="insp-note">${linkTxIds(esc(e.note), e.chain)}</p>` : "") +
     `<h4 class="insp-sub">Evidence</h4>` +
     (e.ev_ids.length ? `<p class="ev__chips">${evChips(e.ev_ids)}</p>` : `<p class="inspector__hint">No source: this edge cites no evidence.</p>`);
 }
@@ -484,11 +499,14 @@ async function showEvidence(/** @type {string} */ id) {
   if (!ev) { inspector.innerHTML = gone(`${id} is not in this case.`); return; }
   const raw = JSON.stringify(ev.raw, null, 2);
   inspector.innerHTML =
-    `<header class="insp-head"><span class="chip chip--static">${esc(ev.ev_id)}</span><span class="badge">${esc(ev.kind)}</span><span class="badge">${CHAINS[/** @type {1 | 43114} */ (ev.chain)] ?? ev.chain}</span></header>` +
+    `<header class="insp-head"><span class="chip chip--static">${esc(ev.ev_id)}</span><span class="badge">${esc(ev.kind)}</span><span class="badge">${ev.kind === "page" ? "Off-chain" : CHAINS[ev.chain] ?? ev.chain}</span></header>` +
     `<h3 class="insp-title">${esc(ev.title)}</h3>` +
     `<dl class="kvs">${Object.entries(ev.summary).map(([k, v]) => {
       const s = String(v);
       const long = s.length > 24;
+      if (["tx_hash", "btc_txid", "target_tx_hash"].includes(k)) {
+        return row(k, `<code class="wrap">${linkTxIds(esc(s), ev.chain)}</code>`, s);
+      }
       return row(k, long ? `<code class="wrap">${esc(s)}</code>` : esc(s), long ? s : "");
     }).join("")}</dl>` +
     `<h4 class="insp-sub">Sources (${ev.sources.length})</h4>` +
@@ -537,7 +555,7 @@ const dialog = /** @type {HTMLDialogElement} */ ($("[data-report]"));
 
 function openReport() {
   if (!report) return;
-  $("[data-report-body]").innerHTML = renderMarkdown(report.markdown, report.citations);
+  $("[data-report-body]").innerHTML = renderMarkdown(report.markdown, report.citations, state.chain);
   const parts = [`Status: ${finished?.status ?? state.status}`];
   if (finished) {
     parts.push(`${finished.steps} steps`, fmtDuration(finished.duration_ms));
@@ -545,7 +563,11 @@ function openReport() {
     if (finished.cost_usd != null) parts.push(`$${finished.cost_usd.toFixed(3)}`);
   }
   const bad = report.citations.filter(c => !c.ok).length;
-  parts.push(bad ? `${bad} unverified citation${bad > 1 ? "s" : ""}` : `${report.citations.length} citations verified`);
+  parts.push(bad ? `${bad} missing references` : `${report.citations.length} references found`);
+  const rejected = report.claims?.filter(c => !c.ok).length ?? 0;
+  if (rejected) parts.push(`${rejected} unsupported lines excluded`);
+  if (report.audit?.incomplete_scans.length) parts.push("Partial scan");
+  if (report.audit && (!report.audit.connected || report.audit.missing_seed_edges.length)) parts.push("Graph incomplete");
   $("[data-report-summary]").textContent = parts.join(" · ");
   dialog.showModal();
 }
@@ -596,7 +618,7 @@ document.addEventListener("keydown", e => {
 });
 addEventListener("scroll", () => { menu.hidden = true; }, true);
 
-$("[data-copy-seed]").addEventListener("click", () => started && copy(started.seed.tx_hash, "Seed transaction copied"));
+$("[data-copy-seed]").addEventListener("click", () => started && copy(state.seed_tx ?? state.seed_address, "Seed copied"));
 $("[data-stop]").addEventListener("click", () => send({ action: "stop" }));
 $("[data-banner-close]").addEventListener("click", () => { $("[data-banner]").hidden = true; });
 
@@ -615,7 +637,7 @@ function remember() {
     const list = JSON.parse(localStorage.getItem("chainsnitch.cases") || "[]");
     const prev = list.find((/** @type {any} */ c) => c.case_id === state.case_id);
     const summary = {
-      case_id: state.case_id, chain: started.chain, tx_hash: started.seed.tx_hash, goal: started.goal,
+      case_id: state.case_id, chain: started.chain, tx_hash: state.seed_tx, address: state.seed_address, goal: started.goal,
       status: state.status, created_at: prev?.created_at ?? new Date().toISOString(),
       nodes: state.nodes.length, evidence: state.evidence.length,
     };

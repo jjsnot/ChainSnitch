@@ -18,6 +18,7 @@ from backend.forensics.evidence import (
 from backend.forensics.labels import AttributionStore
 from backend.forensics.routescan import EnrichedTransfer
 from backend.forensics.swaps import VerifiedSwap
+from backend.harness.audit import graph_check
 from backend.models import (
     CaseEvent,
     CaseSnapshot,
@@ -73,6 +74,9 @@ class CaseStore:
         self.edges: dict[str, GraphEdge] = {}
         self.evidences: dict[str, Evidence] = {}
         self._dedup_to_ev: dict[str, str] = {}
+        self.incomplete_scans: dict[tuple, str] = {}
+        self.explored: set[str] = set()
+        self.deep_dive: str | None = None
         self._transfer_meta: dict[str, dict[str, Any]] = {}
         self.events: list[CaseEvent] = []
         self.report: ReportData | None = None
@@ -132,8 +136,18 @@ class CaseStore:
         """Record an immutable transfer evidence item. Returns (evidence, is_new)."""
         t = enriched.transfer
         existing_id = self._dedup_to_ev.get(t.dedup_key)
+        if existing_id is None and t.is_erc20:
+            candidate = self._dedup_to_ev.get(t.movement_key)
+            if candidate and self.evidences[candidate].summary.get("log_index") is None:
+                existing_id = candidate
         if existing_id is not None:
-            return self.evidences[existing_id], False
+            previous = self.evidences[existing_id]
+            s = previous.summary
+            if (s["from"], s["to"], s["amount_wei"], s.get("token_contract"), s["block"]) != (
+                    t.sender, t.recipient, str(t.amount_wei), t.token_contract, t.block):
+                raise ValueError(f"Conflicting movement for {existing_id}")
+            self._dedup_to_ev[t.dedup_key] = existing_id
+            return previous, False
 
         ev_id = self._next_ev_id()
         title_prefix = "[ERC-20] " if t.is_erc20 else ("[internal] " if t.internal_row is not None else "")
@@ -156,6 +170,7 @@ class CaseStore:
         if t.is_erc20:
             summary["token_contract"] = t.token_contract
             summary["token_decimals"] = t.token_decimals
+            summary["log_index"] = t.log_index
         ev = Evidence(
             ev_id=ev_id,
             kind="transfer",
@@ -167,6 +182,7 @@ class CaseStore:
         )
         self.evidences[ev_id] = ev
         self._dedup_to_ev[t.dedup_key] = ev_id
+        self._dedup_to_ev.setdefault(t.movement_key, ev_id)
         self._transfer_meta[ev_id] = {
             "kind": "transfer",
             "from_node": normalize_node_id(t.chain, t.sender),
@@ -183,6 +199,21 @@ class CaseStore:
         }
         self.emit("evidence", ev.model_dump(exclude_none=True))
         return ev, True
+
+    def record_dex_swap(self, summary: dict, source: EnrichedTransfer) -> Evidence:
+        """A pool event is context for transfer legs, never an additional movement."""
+        key = f"dex:{source.transfer.chain}:{summary['tx_hash']}:{summary['log_index']}"
+        if key in self._dedup_to_ev:
+            return self.evidences[self._dedup_to_ev[key]]
+        ev = Evidence(
+            ev_id=self._next_ev_id(), kind="dex_swap", chain=source.transfer.chain,
+            title=f"{summary['family']} Swap · {summary['status']}", summary=summary,
+            sources=source.sources, raw=source.raw,
+        )
+        self.evidences[ev.ev_id] = ev
+        self._dedup_to_ev[key] = ev.ev_id
+        self.emit("evidence", ev.model_dump(exclude_none=True))
+        return ev
 
     def record_swap(
         self,
@@ -333,6 +364,14 @@ class CaseStore:
         self, step: int, ops: list[dict[str, Any]]
     ) -> tuple[list[GraphOp], str]:
         """Validate & apply update_graph ops atomically. Emits upsert_node before upsert_edge."""
+        before = self.nodes.copy(), self.edges.copy(), self._draw_counter
+        try:
+            return self._apply_ops(step, ops)
+        except Exception:
+            self.nodes, self.edges, self._draw_counter = before
+            raise
+
+    def _apply_ops(self, step: int, ops: list[dict[str, Any]]) -> tuple[list[GraphOp], str]:
         # Validate all link ev_ids & node specs upfront so errors leave state untouched.
         for op in ops:
             op_type = op["op"]
@@ -365,6 +404,11 @@ class CaseStore:
             if op_type == "link":
                 ev_id = op["ev_id"]
                 meta = self._transfer_meta[ev_id]
+                summary = self.evidences[ev_id].summary
+                balance = summary.get("recipient_opening_balance_wei")
+                reason = None
+                if meta["kind"] == "transfer" and balance != "0":
+                    reason = "unknown_balance" if balance is None else "mixed_funds"
                 src_node = self._ensure_node(meta["from_node"])
                 dst_node = self._ensure_node(meta["to_node"])
                 touched_nodes[src_node.id] = src_node
@@ -383,8 +427,11 @@ class CaseStore:
                     asset=meta["asset"],
                     amount_wei=meta["amount_wei"],
                     amount=meta["amount"],
-                    kind=op["kind"],
-                    reason=op.get("reason"),
+                    token_contract=summary.get("token_contract"),
+                    token_decimals=summary.get("token_decimals"),
+                    log_index=summary.get("log_index"),
+                    kind="hypothesis" if reason else "fact",
+                    reason=reason,
                     ev_ids=[ev_id],
                     note=op.get("note"),
                 )
@@ -446,6 +493,22 @@ class CaseStore:
                             touched_edges.pop(eid, None)
                             removed_edges.append(eid)
 
+        detached, isolated, _ = graph_check(self)
+        isolated_links = {nid for e in self.edges.values() for nid in (e.from_, e.to) if nid in isolated}
+        if detached or isolated_links or isolated.intersection(touched_nodes):
+            raise ValueError(
+                f"Disconnected graph at {sorted(detached | isolated)[:5]}. "
+                "Link intervening seed transfers in the same patch. A draw cannot prove a path."
+            )
+        # Drop orphaned nodes left by a removal, with matching SSE operations.
+        if removed_edges or removed_nodes:
+            for nid in sorted(isolated):
+                if not any(nid in (e.from_, e.to) for e in self.edges.values()):
+                    self.nodes.pop(nid)
+                    removed_nodes.append(nid)
+        removed_edges = [eid for eid in removed_edges if eid not in self.edges]
+        removed_nodes = [nid for nid in removed_nodes if nid not in self.nodes]
+
         # Always emit upsert_node before upsert_edge, then removals
         emitted_ops: list[GraphOp] = []
         for node in touched_nodes.values():
@@ -480,6 +543,9 @@ class CaseStore:
     def submit_steer(self, steer: SteerRequest) -> None:
         """Record investigator steer, apply instant prune/pin patch, and wake agent loop."""
         self.emit("steer", steer.model_dump(exclude_none=True))
+
+        if steer.action == "deep_dive":
+            self.deep_dive = steer.node_id
 
         if steer.action == "stop":
             self._stop_requested = True

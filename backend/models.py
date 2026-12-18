@@ -11,7 +11,7 @@ ChainId = Literal[1, 43114, "btc"]
 NodeRole = Literal["seed", "suspect", "hop", "exchange", "bridge", "mixer", "unknown"]
 NodeStatus = Literal["open", "pruned", "done"]
 EdgeKind = Literal["fact", "hypothesis"]
-EvidenceKind = Literal["transfer", "swap", "balance", "label", "page"]
+EvidenceKind = Literal["transfer", "swap", "dex_swap", "balance", "label", "page"]
 CaseStatus = Literal["running", "waiting", "done", "stopped", "error"]
 SteerAction = Literal["message", "deep_dive", "prune", "pin", "answer", "stop"]
 
@@ -42,6 +42,9 @@ class GraphEdge(BaseModel):
     block: int | None = None
     timestamp: str | None = None
     asset: str | None = None
+    token_contract: str | None = None
+    token_decimals: int | None = None
+    log_index: int | None = None
     amount_wei: str | None = None
     amount: str | None = None
     kind: EdgeKind
@@ -101,9 +104,38 @@ class CitationCheck(BaseModel):
     ok: bool
 
 
+class ClaimCheck(BaseModel):
+    line: int
+    ev_ids: list[str]
+    ok: bool
+    reason: str | None = None
+
+
+class FlowBalance(BaseModel):
+    node_id: str
+    asset: str
+    token_contract: str | None = None
+    incoming: str
+    outgoing: str
+    net: str
+    status: Literal["balanced", "net_inflow", "net_outflow"]
+    ev_ids: list[str]
+
+
+class TraceAudit(BaseModel):
+    connected: bool
+    disconnected_nodes: list[str]
+    unbacked_edges: list[str]
+    missing_seed_edges: list[str]
+    incomplete_scans: list[str]
+    balances: list[FlowBalance]
+
+
 class ReportData(BaseModel):
     markdown: str
     citations: list[CitationCheck] = Field(default_factory=list)
+    claims: list[ClaimCheck] = Field(default_factory=list)
+    audit: TraceAudit | None = None
 
 
 class QuestionData(BaseModel):

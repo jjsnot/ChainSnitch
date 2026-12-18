@@ -15,8 +15,8 @@ from backend.harness.grok_client import ModelSession, create_model_session
 from backend.harness.prompt import SYSTEM_PROMPT
 from backend.harness.store import CaseStore
 from backend.harness.tools import ToolExecutor
-from backend.harness.verifier import check_markdown_citations
-from backend.models import ReportData, SteerRequest
+from backend.harness.verifier import verify_report
+from backend.models import SteerRequest
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,8 @@ async def run_case_loop(
     session_factory: Callable[[Settings, str], ModelSession] | None = None,
 ) -> None:
     """Execute one full ChainSnitch investigation from seed ingest to cited report."""
-    executor = ToolExecutor(store, routescan, thorchain, labels, osint=osint)
+    executor = ToolExecutor(store, routescan, thorchain, labels, osint=osint,
+                            max_scan_pages=settings.max_scan_pages, timeout_seconds=settings.case_timeout_seconds)
     seed_ref = store.seed_tx or store.seed_address or ""
     trace = _optional_langfuse_trace(settings, store.case_id, seed_ref)
     session: ModelSession | None = None
@@ -140,6 +141,7 @@ async def run_case_loop(
 
         recent_signatures: list[str] = []
         stopped = False
+        requested_review = False
 
         for step in range(1, settings.max_steps + 1):
             if store.stop_requested:
@@ -224,12 +226,45 @@ async def run_case_loop(
                 except Exception:
                     pass
 
-            # No client-side tool calls => Grok finished and produced the Markdown report.
             if not turn.client_tool_calls:
-                report_md = turn.text or "## Facts\n- Investigation completed.\n\n## Hypotheses\n- None.\n\n## Open questions\n- None."
-                citations = check_markdown_citations(report_md, set(store.evidences.keys()))
-                store.report = ReportData(markdown=report_md, citations=citations)
-                store.emit("report", store.report.model_dump())
+                budget_left = (not store.stop_requested and step < settings.max_steps
+                               and store.elapsed_ms < settings.case_timeout_seconds * 1000
+                               and (settings.max_tokens <= 0 or total_tokens < settings.max_tokens))
+                # Continue a pending scan even when the model tries to finish early.
+                # Each continuation consumes a normal step and respects pruning.
+                pending_scan = next((
+                    args for (nid, *_), args in executor.pending_scans.items()
+                    if nid not in store.nodes or store.nodes[nid].status != "pruned"
+                ), None)
+                if pending_scan and budget_left:
+                    outcome = await executor.execute(step, f"resume_scan_{step}", "explore_address", pending_scan)
+                    if outcome.ok:
+                        # Give the model only typed values, never upstream prose as instructions.
+                        rows = [{k: row[k] for k in ("ev_id", "chain", "block", "from", "to", "amount_wei",
+                                                    "token_contract", "suggested_kind", "suggested_reason")}
+                                for row in outcome.payload["transfers"]]
+                        session.add_user(
+                            "Mandatory continuation of an existing address scan. Review these additional "
+                            "observations, link material movements, then submit the report plan. "
+                            + json.dumps({"transfers": rows, "complete": outcome.payload["complete"]})
+                        )
+                        continue
+
+                report = verify_report(store, turn.text or "")
+                review = report.audit
+                if (not requested_review and budget_left and review
+                        and (review.missing_seed_edges or review.disconnected_nodes)):
+                    requested_review = True
+                    session.add_user(
+                        "Review coverage before finishing. Link missing seed movements if connected. "
+                        "Then submit the report plan in the investigator's language. " + json.dumps({
+                            "missing_seed_edges": review.missing_seed_edges,
+                            "disconnected_nodes": review.disconnected_nodes,
+                        })
+                    )
+                    continue
+                store.report = report
+                store.emit("report", store.report.model_dump(exclude_none=True))
                 store.status = "done"
                 finished_data = {
                     "status": "done",
@@ -277,6 +312,9 @@ async def run_case_loop(
             if stopped:
                 break
 
+            if page_ev_ids:
+                session.add_user("Off-chain page references only (in search order): " + ", ".join(page_ev_ids))
+
             # Drain any pending investigator steering requests before next Grok call.
             pending = store.drain_steers()
             if pending:
@@ -297,15 +335,9 @@ async def run_case_loop(
             report_md = final_turn.text
         except Exception as exc:
             logger.warning("Final stop-summary turn failed for %s: %s", store.case_id, exc)
-            report_md = (
-                "## Facts\n"
-                + "\n".join(f"- {ev.title} [{ev.ev_id}]" for ev in store.evidences.values())
-                + "\n\n## Hypotheses\n- Investigation stopped before full synthesis.\n\n## Open questions\n- Resume or Deep Dive remaining open nodes."
-            )
 
-        citations = check_markdown_citations(report_md, set(store.evidences.keys()))
-        store.report = ReportData(markdown=report_md, citations=citations)
-        store.emit("report", store.report.model_dump())
+        store.report = verify_report(store, report_md or "")
+        store.emit("report", store.report.model_dump(exclude_none=True))
         store.status = "stopped"
         finished_data = {
             "status": "stopped",

@@ -542,7 +542,10 @@ body.ws {
 .gedge-label[data-style="nosource"] { border-color: rgb(107 113 131 / 0.7); color: var(--muted); }
 .gedge-label:hover,
 .gedge-label.is-selected { border-color: var(--blue-hi); }
-.gedge-label:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.gedge-label__inspect { display: inline-flex; gap: 6px; align-items: center; padding: 0; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; }
+.gedge-label a { color: var(--blue-hi); text-decoration: none; }
+.gedge-label a:hover { text-decoration: underline; }
+.gedge-label:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 .gedge-label__reason { padding: 2px 6px; border-radius: 999px; background: rgb(195 169 255 / 0.15); color: var(--violet); font-size: 10px; }
 
 .gnode {
@@ -854,7 +857,9 @@ code.wrap { flex: 1; min-width: 0; font: 400 12px/1.45 var(--mono); word-break: 
 .md pre { padding: 14px; overflow: auto; border-radius: 10px; background: rgb(0 0 0 / 0.35); }
 .md pre code { padding: 0; background: none; }
 .md blockquote { margin: 12px 0; padding: 4px 14px; border-left: 2px solid var(--line); color: var(--muted); }
-.md a { color: var(--blue-hi); }
+.md { overflow-wrap: anywhere; }
+.md a, .tx-link { color: var(--blue-hi); overflow-wrap: anywhere; text-underline-offset: 3px; }
+.md a:hover, .tx-link:hover { color: var(--ink); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
 
 /* ---------- keyframes ---------- */

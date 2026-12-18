@@ -6,6 +6,8 @@
 /** @typedef {import("/src/contract.ts").GraphNode} GraphNode */
 /** @typedef {import("/src/contract.ts").GraphEdge} GraphEdge */
 
+import { txUrl } from "./transactions.js";
+
 const SVG = "http://www.w3.org/2000/svg";
 const NODE_W = 216;
 const NODE_H = 76;
@@ -227,8 +229,7 @@ export class GraphView {
       grad.innerHTML = `<stop offset="0"/><stop offset="1"/>`;
       this.defs.append(grad);
       hit.setAttribute("class", "gedge-hit");
-      const label = document.createElement("button");
-      label.type = "button";
+      const label = document.createElement("span");
       label.className = "gedge-label";
       const select = () => this.on.select("edge", e.id);
       const enter = (/** @type {PointerEvent} */ ev) => {
@@ -245,7 +246,9 @@ export class GraphView {
         flow.classList.remove("is-hover");
       };
       for (const el of [hit, label]) {
-        el.addEventListener("click", select);
+        el.addEventListener("click", event => {
+          if (!(/** @type {Element} */ (event.target)).closest("a")) select();
+        });
         el.addEventListener("pointerenter", /** @type {any} */ (enter));
         el.addEventListener("pointermove", /** @type {any} */ (ev => this.on.tip("", ev.clientX, ev.clientY)));
         el.addEventListener("pointerleave", leave);
@@ -271,9 +274,15 @@ export class GraphView {
     els.flow.setAttribute("class", `gedge-flow gedge-flow--${style}${els.flow.classList.contains("is-hover") ? " is-hover" : ""}`);
     els.label.dataset.style = style;
     els.label.classList.toggle("is-selected", selected);
-    els.label.innerHTML = `${esc(e.amount)}${e.reason ? `<span class="gedge-label__reason">${esc(e.reason)}</span>` : ""}`;
+    const href = e.tx_hash && txUrl(e.chain, e.tx_hash);
+    const target = e.target_chain && e.target_tx_hash && txUrl(e.target_chain, e.target_tx_hash);
+    els.label.innerHTML =
+      `<button type="button" class="gedge-label__inspect">${esc(e.amount ?? "Unverified")}` +
+      (e.reason ? `<span class="gedge-label__reason">${esc(e.reason)}</span>` : "") + "</button>" +
+      (href ? `<a href="${href}" target="_blank" rel="noopener noreferrer" aria-label="Open transaction ${esc(e.tx_hash)}">↗</a>` : "") +
+      (target ? `<a href="${target}" target="_blank" rel="noopener noreferrer" aria-label="Open destination transaction ${esc(e.target_tx_hash)}">BTC ↗</a>` : "");
     els.label.style.transform = `translate(${mid[0]}px, ${mid[1]}px) translate(-50%, -50%)`;
-    els.label.setAttribute("aria-label", `${e.amount} ${e.kind}${e.reason ? ", " + e.reason : ""}`);
+    els.label.querySelector("button")?.setAttribute("aria-label", `${e.amount ?? "Unverified"} ${e.kind}${e.reason ? ", " + e.reason : ""}`);
   }
 
   /** @param {{kind: "node" | "edge", id: string} | null} sel */

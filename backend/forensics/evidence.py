@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 
 ASSET_BY_CHAIN: dict[int | str, str] = {
     1: "ETH",
@@ -66,12 +65,12 @@ def short_address(address: str) -> str:
 
 def format_units(amount: int, decimals: int, asset: str) -> str:
     units(amount)
-    dec = max(0, min(int(decimals), 36))
-    d = Decimal(amount) / (Decimal(10) ** dec)
-    s = format(d.normalize(), "f")
-    if "." in s:
-        s = s.rstrip("0").rstrip(".")
-    return f"{s} {asset}"
+    if units(decimals) > 255:
+        raise ValueError("Invalid token decimals")
+    digits = str(amount).zfill(decimals + 1)
+    if decimals:
+        digits = (digits[:-decimals] + "." + digits[-decimals:]).rstrip("0").rstrip(".")
+    return f"{digits} {asset}"
 
 
 def sanitize_token_symbol(raw: str | None) -> str:
@@ -115,6 +114,9 @@ class Transfer:
     token_contract: str | None = None
     token_symbol: str | None = None
     token_decimals: int | None = None
+    log_index: int | None = None
+    # Ordinal among identical movements in one tx, independent of address filtering.
+    occurrence: int = 0
 
     def __post_init__(self):
         if units(self.chain) not in (1, 43114):
@@ -126,6 +128,11 @@ class Transfer:
                 raise ValueError("Normalize EVM addresses before storing them")
         if self.token_contract is not None and evm_address(self.token_contract) != self.token_contract:
             raise ValueError("Normalize token_contract before storing")
+        units(self.occurrence)
+        if self.log_index is not None:
+            units(self.log_index)
+        if self.token_decimals is not None and units(self.token_decimals) > 255:
+            raise ValueError("Invalid token decimals")
         units(self.block)
         units(self.tx_index)
         if self.internal_row is not None:
@@ -146,16 +153,25 @@ class Transfer:
     @property
     def amount_display(self) -> str:
         if self.is_erc20:
-            return format_units(self.amount_wei, self.token_decimals if self.token_decimals is not None else 18, self.asset)
+            if self.token_decimals is None:
+                return f"{self.amount_wei} {self.asset} (raw)"
+            return format_units(self.amount_wei, self.token_decimals, self.asset)
         return format_wei(self.amount_wei, self.asset)
 
     @property
     def dedup_key(self) -> str:
-        if self.is_erc20:
-            row = 0 if self.internal_row is None else self.internal_row
-            return f"erc20:{self.chain}:{self.tx_hash}:{self.token_contract}:{row}"
-        row = "outer" if self.internal_row is None else f"int:{self.internal_row}"
-        return f"transfer:{self.chain}:{self.tx_hash}:{row}"
+        if self.is_erc20 and self.log_index is not None:
+            return f"log:{self.chain}:{self.tx_hash}:{self.log_index}"
+        return self.movement_key
+
+    @property
+    def movement_key(self) -> str:
+        """Fallback when the address index does not expose a receipt log index."""
+        if not self.is_erc20 and self.internal_row is None:
+            return f"transfer:{self.chain}:{self.tx_hash}:outer"
+        kind = self.token_contract or "internal"
+        return (f"{kind}:{self.chain}:{self.tx_hash}:{self.sender}:{self.recipient}:"
+                f"{self.amount_wei}:{self.occurrence}")
 
 
 @dataclass(frozen=True)

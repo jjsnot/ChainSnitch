@@ -38,7 +38,7 @@ class VerifiedSwap:
 
 def match_swap(inbound: Transfer, midgard: dict, bitcoin: dict) -> VerifiedSwap | None:
     """Return no link for ambiguous, missing or unconfirmed evidence."""
-    if inbound.chain != 1 or inbound.internal_row is not None:
+    if inbound.chain != 1 or inbound.is_erc20 or inbound.internal_row is not None:
         return None
     try:
         (action,) = midgard["actions"]
@@ -115,7 +115,7 @@ class ThorchainClient:
     async def check_eth_to_btc_swap(self, tx_hash: str) -> SwapCheckResult:
         tx_hash_norm = evm_tx_hash(tx_hash)
         enriched_list = await self.routescan.inspect_tx(1, tx_hash_norm)
-        outer_items = [e for e in enriched_list if e.transfer.internal_row is None]
+        outer_items = [e for e in enriched_list if not e.transfer.is_erc20 and e.transfer.internal_row is None]
         if len(outer_items) != 1:
             return SwapCheckResult(
                 status="unresolved",
