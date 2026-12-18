@@ -9,7 +9,7 @@ Copy `.env.example` to `.env` before running live Grok investigations (works wit
 | Variable | Meaning | Default |
 |---|---|---|
 | `XAI_API_KEY` | xAI Console or OpenRouter API key. Never committed. | *(required for live runs)* |
-| `GROK_MODEL` | Grok model ID (`x-ai/grok-4.7` on OpenRouter, `grok-4.20` on xAI). | `x-ai/grok-4.7` |
+| `GROK_MODEL` | Grok model ID (`grok-4.7` on xAI, `x-ai/grok-4.7` on OpenRouter). | `grok-4.7` |
 | `XAI_BASE_URL` | Base URL (`https://openrouter.ai/api/v1` or `https://api.x.ai/v1`). | `https://api.x.ai/v1` |
 | `GROK_USE_NATIVE_TOOLS` | Use xAI gRPC server-side tools (`true` for direct `console.x.ai`, `false` for OpenRouter). | `true` |
 | `OPENROUTER_WEB_SEARCH` | Enable OpenRouter web plugin for client-side `web_search` OSINT tool. | `true` |
@@ -23,7 +23,7 @@ Copy `.env.example` to `.env` before running live Grok investigations (works wit
 
 ## Agent loop
 
-1. `POST /api/cases` validates `chain` (`1` or `43114`) and either `tx_hash` (`0x` + 64 hex) or `address` (`0x` + 40 hex), creates the case, starts the background task and returns `201 { case_id }`.
+1. `POST /api/cases` validates `chain` (`1` or `43114`) and either `tx_hash` (`0x` + 64 hex) or `address` (`0x` + 40 hex), creates the case, starts the background task and returns `201 { case_id }`. An optional `X-XAI-Key` header overrides `XAI_API_KEY` for that case only (Grok session and OSINT fallback); it is never stored in the case log or on disk.
 2. **Seed ingest (step 0).** Before Grok's first turn, the backend runs `inspect_tx` (for `tx_hash`) or `explore_address` (for `address`) and emits `tool_call`, `evidence*` and `tool_result` so the first verified records appear immediately. Grok still owns all graph drawing decisions (`update_graph`).
 3. **Hybrid Grok loop (`step = 1..MAX_STEPS`).**
    - Call Grok via `xai-sdk` with the versioned system prompt, conversation state, native server-side tools (`web_search`, `x_search`, `code_execution`) and client-side forensic tools.

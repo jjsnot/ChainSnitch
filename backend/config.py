@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     xai_api_key: str = ""
-    grok_model: str = "x-ai/grok-4.7"
+    grok_model: str = "grok-4.7"
     xai_base_url: str = "https://api.x.ai/v1"
     grok_use_native_tools: bool = True
     openrouter_web_search: bool = True

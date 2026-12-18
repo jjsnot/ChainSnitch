@@ -1,5 +1,12 @@
 # Changelog
 
+## V1.3.1 — Per-case Grok key from the UI · 2026-12-18
+
+- **`X-XAI-Key` header (`backend/api/app.py`):** `POST /api/cases` now reads the key the investigator enters on the first screen and runs that case (Grok session and OpenRouter OSINT fallback) with a settings copy holding it. Without the header the case uses `XAI_API_KEY` from `.env`. The key is never written to the case JSONL or the shared settings. Previously the UI sent the header but the backend ignored it.
+- **Default model (`backend/config.py`):** `GROK_MODEL` now defaults to `grok-4.7`, matching the default `XAI_BASE_URL` (`api.x.ai`) and `.env.example`; the OpenRouter ID `x-ai/grok-4.7` was sent to xAI when no `.env` existed.
+- **Docs:** `docs/backend.md` documents the header and the new default.
+- **Verified:** `pytest`: **50 passed** (including `test_per_case_xai_key_header_reaches_only_that_case`); frontend `npm test` 5/5 and `tsc --noEmit` clean.
+
 ## V1.3 — GraphSense TagPack YAML & Official xAI SDK Grok 4.7 Recordings · 2026-12-18
 
 - **GraphSense TagPack YAML (`backend/forensics/labels.py`, `backend/data/tagpack_vienna.yaml`):**

@@ -129,7 +129,9 @@ class CaseManager:
         if self._owns_http:
             await self.http.aclose()
 
-    def create_case(self, req: CreateCase) -> CaseStore:
+    def create_case(self, req: CreateCase, *, xai_api_key: str | None = None) -> CaseStore:
+        """Start a case. ``xai_api_key`` (from the X-XAI-Key header) overrides the
+        configured key for this case only; it is never stored or persisted."""
         tx_hash_norm = evm_tx_hash(req.tx_hash) if req.tx_hash else None
         addr_norm = evm_address(req.address) if req.address else None
         if not tx_hash_norm and not addr_norm:
@@ -153,14 +155,17 @@ class CaseManager:
             jsonl_path=jsonl_path,
         )
         self.cases[case_id] = store
+        case_key = (xai_api_key or "").strip()
+        case_settings = self.settings.model_copy(update={"xai_api_key": case_key}) if case_key else self.settings
+        osint = OsintClient(case_settings) if case_key else self.osint
         task = asyncio.create_task(
             run_case_loop(
                 store,
-                self.settings,
+                case_settings,
                 self.routescan,
                 self.thorchain,
                 self.labels,
-                osint=self.osint,
+                osint=osint,
                 session_factory=self.session_factory,
             ),
             name=f"case-{case_id}",
@@ -277,7 +282,10 @@ def create_app(
         return PRESET_CASES
 
     @app.post("/api/cases", response_model=CaseCreated, status_code=201)
-    async def create_case(body: CreateCase) -> CaseCreated:
+    async def create_case(
+        body: CreateCase,
+        x_xai_key: str | None = Header(default=None, alias="X-XAI-Key"),
+    ) -> CaseCreated:
         try:
             if not body.tx_hash and not body.address:
                 raise ValueError("Provide either tx_hash or address")
@@ -287,7 +295,7 @@ def create_app(
                 evm_address(body.address)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        store = case_manager.create_case(body)
+        store = case_manager.create_case(body, xai_api_key=x_xai_key)
         return CaseCreated(case_id=store.case_id)
 
     @app.get("/api/cases", response_model=list[CaseSummary])
