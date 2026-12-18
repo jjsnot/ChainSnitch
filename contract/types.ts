@@ -22,18 +22,23 @@ export interface GraphEdge {
   from: string;               // GraphNode.id
   to: string;                 // GraphNode.id
   chain: ChainId;
-  tx_hash: string;
-  block: number;
-  timestamp: string;          // ISO 8601, UTC
-  asset: string;              // "ETH", "AVAX"
-  amount_wei: string;         // exact integer as string
-  amount: string;             // display string, e.g. "500 ETH"
+  // The six fields below come from the evidence record. They are absent on an
+  // edge Grok drew without one (ev_ids empty).
+  tx_hash?: string;
+  block?: number;
+  timestamp?: string;         // ISO 8601, UTC
+  asset?: string;             // "ETH", "AVAX"
+  amount_wei?: string;        // exact integer as string
+  amount?: string;            // display string, e.g. "500 ETH"
   kind: "fact" | "hypothesis"; // UI: solid vs dashed
   reason?: "mixed_funds" | "unknown_balance" | string;
-  ev_ids: string[];           // empty => UI renders the edge grey ("no source")
+  ev_ids: string[];           // empty => Grok drew it without a record: UI renders it grey
   note?: string;
 }
 
+// graph_patch always carries complete objects. Grok never sends them: it calls
+// update_graph with an ev_id, and the backend copies addresses, hash, block,
+// time and amount from that evidence record (see docs/backend.md).
 export type GraphOp =
   | { op: "upsert_node"; node: GraphNode }
   | { op: "upsert_edge"; edge: GraphEdge }
@@ -82,7 +87,18 @@ export type CaseEvent =
 // GET  /api/cases/{id}/stream             SSE: past events, then live (event: <type>, data: CaseEvent)
 // GET  /api/cases/{id}/evidence/{ev_id}   one record with raw    -> Evidence
 // POST /api/cases/{id}/steer              body SteerRequest      -> 202, echoed as a "steer" event
-// GET  /api/replays/{name}                recorded run           -> CaseEvent[]
+// GET  /api/replays                       recorded live runs     -> ReplayInfo[]
+// GET  /api/replays/{name}                one recorded run       -> CaseEvent[]
+
+export interface ReplayInfo {
+  name: string;               // file name in recordings/, e.g. "ronin"
+  title: string;
+  chain: ChainId;
+  seed_tx: string;
+  recorded_at: string;        // ISO 8601
+  model: string;
+  steps: number;
+}
 
 export interface CreateCase {
   chain: ChainId;
