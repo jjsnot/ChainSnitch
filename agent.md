@@ -1,5 +1,9 @@
 # ChainSnitch — Agent Instructions
 
+## Scope
+
+This repository is in the specification phase. Treat module paths, commands, endpoints and test suites as proposed designs. Keep changes documentation-only until the user explicitly requests implementation. Preserve the interactive architecture boards as documentation.
+
 ## Documentation Source of Truth
 - **`docs/other/` (Ukrainian) is the canonical, always up-to-date source of truth** for all project documentation, architecture specs, playbooks, and interactive boards.
 - **`docs/english/`** is the English mirror. Whenever updating docs in `docs/other/`, mirror the changes to `docs/english/`. If any discrepancy exists between the two folders, **`docs/other/` takes precedence**.
@@ -20,7 +24,7 @@
 1. **Hybrid-First Evidence Graph & Runtime Policy (`backend/config/runtime_policy.py`):**
    - Keep the deterministic Python evidence engine (`ObservedFact`, `Attribution`, `Hypothesis`, `VerifiedSwap`, integer wei/sat, `mixed_funds`, `unknown_balance`, ordinal scores `/100`), **but run guardrails behind hot-togglable runtime switches** so rigid middleware never deadlocks the agent:
      - `Graph Engine`: **`hybrid`** (default) | `deterministic` | `llm_direct`
-     - `Citation Verifier`: **`soft`** (default) | `strict` | `off` *(note: current `backend/harness/verifier.py` implements `strict`, where one wrong ID fails the whole dossier; `soft` hydrates valid IDs and warns without failing)*
+     - `Citation Verifier`: **`soft`** (default) | `strict` | `off` (`strict` rejects a dossier with an invalid ID. `soft` resolves valid IDs and warns on invalid references.)
      - `Auto Pruning`: **`on`** (default) | `off`
      - `Reasoning Validation`: **`advisory`** (default) | `blocking` | `off`
    - **Four Mandatory Principles:**

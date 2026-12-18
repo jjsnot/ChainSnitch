@@ -63,3 +63,8 @@
   - Added a **Guardrail Ablation Matrix** to `docs/other/testing_and_evals.md` and `docs/english/testing_and_evals.md` so `evals/run_evals.py` empirically determines which guardrails justify their existence (`hybrid+soft+on+advisory` vs `deterministic+strict+on+blocking` vs `llm_direct+off+off+off`).
   - Updated `agent.md`, `README.md`, `docs/other/{product_architecture_and_demo,testing_and_evals,chain_snitch_playbook}.md`, `docs/english/` mirrors, and both `architecture_board.html` boards.
 - **Verification:** Verified JS syntax on both HTML boards (`node --check`), ran offline test suite (`python3 -m pytest -q`), and verified local Markdown links.
+
+### Stage 9 — Return to specification work · 2026-12-18
+- At the user's request, removed the prototype under `backend/`, `tests/` and `evals/`, including API snapshots, along with its `pyproject.toml` and `.gitignore`. Preserved Git history. Results from stages 6–8 refer to the earlier revision.
+- Updated README, agent.md and both language versions of the architecture and test plan. Retained the hybrid policy, interactive boards and reference cases with direct links. Documented pagination, empty Routescan results and memo validation requirements.
+- Checked the repository inventory, local Markdown links and syntax of both boards. All 13 paths match the documentation inventory at `61761f5`. The 37 live reference responses matched the historical snapshots after one Mempool.space retry. This check covered data sources only. This revision contains no application.

@@ -1,5 +1,7 @@
 # ChainSnitch — User Journey, Under-the-Hood Architecture & Presentation Playbook
 
+> **Specification phase.** The modules, commands, APIs and interface below describe planned behavior.
+
 > **Objective:** Build an ambitious, genuinely working winning version targeting BOTH **€1,500 SpaceXSI Best Overall AI Agent** AND **€500 Crypto Challenge (Crypto Club Vienna / Team1)**.
 > Not a "chatbot over Etherscan", but **"Cursor for Crypto Forensics"** — a spatial investigation canvas + hybrid-first forensics engine with explicit data provenance + Grok Agent Harness with hot-togglable runtime guardrails.
 
@@ -88,7 +90,7 @@ One click on **"Export Case Dossier"** generates a clean preview + downloadable 
       - `BridgeMixerAgent` — focuses on cross-chain bridge matching & Tornado Cash exit scoring;
       - `OSINTAgent` — runs off-chain web intel (Olostep/Apify) without blocking on-chain traversal;
       - `Skeptic / Verifier Agent` — stress-tests hypotheses for false positives (e.g., CEX hot-wallet mixing collisions) and calibrates heuristic scores.
-    - *Zero-rewrite readiness:* All state already lives in the shared **`EvidenceGraph` (SQLite WAL)** rather than a single agent's chat history. Simply include `actor_id` on every SSE event and `GraphPatch` from Day 1 (`"lead_agent"` in v1; specialist IDs in v2).
+    - *Zero-rewrite readiness:* The design keeps all state in the shared **`EvidenceGraph` (SQLite WAL)** rather than a single agent's chat history. Simply include `actor_id` on every SSE event and `GraphPatch` from Day 1 (`"lead_agent"` in v1; specialist IDs in v2).
 - **Local Data & Speed Layer:** **`SQLite` (WAL mode)** — 3 tables in one file:
   1. `attribution_tags` — pre-loaded **GraphSense TagPacks (YAML) + OFAC SDN + Etherscan Labels** (`<1ms` indexed lookup).
   2. `api_cache` — transparent read-through cache for all RPC/explorer calls (bulletproof against rate limits and venue Wi-Fi).
@@ -107,14 +109,14 @@ Python preserves direction, transaction hash, movement position and integer amou
 - `VerifiedSwap` requires both matched legs and the specific BTC output.
 
 #### Why Guardrails Are Hot-Togglable (Hybrid-First Architecture)
-The current `backend/harness/verifier.py` implements `strict` mode: the model selects only `case_id`, `ev_id` and `kind`, and **a single wrong ID breaks the entire dossier**. Similarly, rigid deterministic parsers can deadlock the agent on unfamiliar DeFi contracts or bridges where a frontier LLM reasons cleanly.
+In `strict` mode the model selects `case_id`, `ev_id` and `kind`. A single invalid citation blocks the dossier. The default `soft` mode should preserve valid entries and flag the problematic reference.
 
 Therefore, **`hybrid` is the primary architecture mode**, and every guardrail sits behind a central `RuntimePolicy` (`backend/config/runtime_policy.py`) switchable in 1 click via `.env`, `PATCH /api/runtime-policy`, or a hidden Dev Panel (`Cmd+Shift+D` / `?debug=1`):
 
 | Switch (`RuntimePolicy`) | Default | Alternatives | Behavior |
 | :--- | :--- | :--- | :--- |
 | **Graph Engine** (`graph_engine_mode`) | **`hybrid`** | `deterministic`, `llm_direct` | `hybrid` keeps deterministic tools **and** lets the LLM mutate the graph directly (`upsert_node`, `upsert_edge`, `annotate_node`); `deterministic` restricts writes to Python; `llm_direct` bypasses deterministic reasoning middleware. |
-| **Citation Verifier** (`citation_verifier_mode`) | **`soft`** | `strict`, `off` | `soft` hydrates valid `[EV-XX]` records and attaches non-blocking warnings to mismatches without failing the dossier; `strict` fails closed on any invalid ID (current `verifier.py`); `off` passes raw LLM output through. |
+| **Citation Verifier** (`citation_verifier_mode`) | **`soft`** | `strict`, `off` | `soft` hydrates valid `[EV-XX]` records and attaches non-blocking warnings to mismatches without failing the dossier; `strict` fails closed on any invalid ID; `off` passes raw LLM output through. |
 | **Auto Pruning** (`auto_pruning`) | **`on`** | `off` | Halts expansion on verified CEX/DEX sinks; `off` lets the agent inspect past high-volume sinks. |
 | **Reasoning Validation** (`reasoning_validation`) | **`advisory`** | `blocking`, `off` | `advisory` emits structured Python warnings without blocking the agent; `blocking` rejects invalid steps; `off` bypasses validation. |
 
@@ -176,7 +178,7 @@ Each investigation executes as an async loop over a **Frontier Priority Queue**:
 
 ### Variant A — Ronin on Ethereum
 
-- `0:00–0:25` Open the [Ronin branch](../../evals/cases/native.json) and show the 500 ETH receipt and zero opening balance.
+- `0:00–0:25` Open the [Ronin branch](testing_and_evals.md) and show the 500 ETH receipt and zero opening balance.
 - `0:25–0:55` Follow the 5 ETH payment. Inspect its recipient and source record.
 - `0:55–1:25` Show the subsequent 750 ETH deposit. The existing 32,103,411,039,000 wei triggers `mixed_funds`. Leave onward allocation unresolved.
 - `1:25–2:00` Show the verifier rejecting a hypothesis promoted to fact. Open the independent ETH → BTC swap separately.
