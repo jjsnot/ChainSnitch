@@ -1,0 +1,15 @@
+{
+  "name": "chainsnitch-frontend",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.2" },
+  "scripts": {
+    "replay": "node dev/replay.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

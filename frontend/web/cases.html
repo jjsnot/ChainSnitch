@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ChainSnitch — My cases</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@400;500&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="cases.css">
+</head>
+<body>
+  <canvas class="raster" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- With past cases: the list. -->
+  <main class="home" data-view="list" hidden>
+    <header class="home__head">
+      <h1 class="title home__title">
+        <span class="word" style="--i:0">my</span>
+        <span class="word" style="--i:1">cases</span>
+      </h1>
+    </header>
+
+    <ul class="cases" data-cases role="list">
+      <li class="cases__item reveal" style="--i:2">
+        <a class="case case--new" href="new-case.html">
+          <svg class="frame" aria-hidden="true"><rect class="frame__rect"/></svg>
+          <span class="case--new__plus" aria-hidden="true">+</span>
+          <span class="case--new__label">New case</span>
+          <span class="case--new__sub">Seed a transaction, set a goal</span>
+        </a>
+      </li>
+    </ul>
+  </main>
+
+  <!-- No cases yet: invite the first one. -->
+  <main class="stage" data-view="empty" hidden>
+    <div class="panel">
+      <h1 class="title">
+        <span class="word" style="--i:0">Start</span>
+        <span class="word" style="--i:1">your</span>
+        <span class="word" style="--i:2">first</span>
+        <span class="word" style="--i:3">case</span>
+      </h1>
+
+      <p class="lede reveal" style="--i:5">
+        Give ChainSnitch one transaction and a question.
+        Grok follows the money, and every hop it draws is backed by evidence.
+      </p>
+
+      <div class="starter reveal" style="--i:6">
+        <svg class="frame" aria-hidden="true"><rect class="frame__rect"/></svg>
+        <ol class="starter__steps">
+          <li><span class="starter__n">01</span>Paste a seed transaction</li>
+          <li><span class="starter__n">02</span>Say what you want to find</li>
+          <li><span class="starter__n">03</span>Watch the trail and steer it</li>
+        </ol>
+        <a class="ok starter__cta" href="new-case.html">
+          <span class="ok__label">Start first case</span>
+          <span class="ok__arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+
+      <p class="below reveal" style="--i:7">
+        <a class="demo-link" href="?demo">or open the Ronin replay</a>
+      </p>
+    </div>
+  </main>
+
+  <template id="case-card">
+    <li class="cases__item reveal">
+      <a class="case">
+        <svg class="frame" aria-hidden="true"><rect class="frame__rect"/></svg>
+        <span class="case__top">
+          <span class="case__chain" data-chain></span>
+          <span class="case__status" data-status></span>
+        </span>
+        <span class="case__goal" data-goal></span>
+        <span class="case__meta">
+          <span class="case__tx" data-tx></span>
+          <span class="case__stats" data-stats></span>
+        </span>
+      </a>
+    </li>
+  </template>
+
+  <script type="module" src="cases.js"></script>
+</body>
+</html>

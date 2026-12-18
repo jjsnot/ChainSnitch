@@ -294,14 +294,19 @@ Do not author new facts. Preserve the revision. Return only the summary payload.
 
 ### API and screen
 
-| Route under `/api/cases` | Behavior |
+[types.ts](../../contract/types.ts) defines the public UI and API contract. Keep the [event guide](../../contract/README.md) and [Ronin recording](../../contract/ronin_events.json) with it. TypeScript takes precedence for HTTP and SSE payloads. The [development server](../../frontend/dev/replay.ts) replays Ronin without providers or Grok. Live FastAPI should expose the same shapes.
+
+| Route | Public contract |
 |---|---|
-| `POST /` | Check seed, authorization and idempotency key. Return `case_id, revision, mode`. |
-| `GET /{id}` and `GET /{id}/evidence/{ev}` | Snapshot and redacted source fields supporting a claim. Unauthorized IDs return 404 without details. |
-| `GET /{id}/stream` | SSE `id=seq`. Every event including `graph_patch` carries `actor_id, case_id, revision`. Recover missing events after `Last-Event-ID` and ignore duplicates. |
-| `POST /{id}/steer` | Operator only. Validate `steer` and revision. On stale revision return 409 and refresh. `run_osint` previews the query. Use a separate UI confirmation. |
-| `POST /{id}/osint-confirm` | Authenticated operator only. Verify one-use preview token, revision and expiry. Recheck permissions and budget. |
-| `GET /{id}/report?revision=…` | Checked dossier for a fixed snapshot. Label partial reports and list gaps. No external delivery. |
+| `POST /api/cases` | `CreateCase` → `{ case_id }`. Chains 1 and 43114. Use `replay="ronin"` and the recorded Ethereum transaction for Ronin. |
+| `GET /api/cases/{id}` | `CaseSnapshot` with events, graph, evidence summaries and any available report. |
+| `GET /api/cases/{id}/evidence/{ev_id}` | `Evidence` including `summary`, `sources` and `raw`. Check case access. |
+| `GET /api/cases/{id}/stream` | SSE with `id=seq`, `event=type` and the full `CaseEvent` as `data`. Send only later events after `Last-Event-ID`. |
+| `POST /api/cases/{id}/steer` | `SteerRequest` → 202 and one `steer` event. Replay accepts stop and the recorded choice. Other branches → 409. |
+| `GET /api/replays/{name}` | `CaseEvent[]` with original `t_ms` values. |
+
+- Keep `actor_id` and revision on the server. Expose `data.actor` on public `graph_patch` events. Map UI and internal IDs within each case. Validate operator actions before passing them to the engine. Grok schemas under `docs/contracts` stay internal. BTC and the 80/20 fork remain separate engine checks. The current UI contract lacks BTC, address-only seeds, pause, OSINT confirmation and a separate export route.
+- Use `thought` only for short public action summaries. Apply validated `graph_patch` operations in order. Never mutate the graph from `tool_call` arguments. Preserve parallel edges by ID and exact wei amounts as strings. Render unsourced edges in grey and exclude them from verified conclusions.
 
 Use three synchronized panes for the action log with hypothesis board (`H-XX`: `open → testing → supported / refuted / inconclusive` linked to hard `EV-XX` records), graph and evidence inspector. Always show data mode, Grok status, goal, coverage or “unknown” and remaining budget. Solid edges are verified movements. Dashed edges are hypotheses without fund propagation. Include text status per edge. Selecting an EV shows chain, hash, position, exact units, UTC, source, retrieval time, limitations and explorer link. On error show saved state.
 

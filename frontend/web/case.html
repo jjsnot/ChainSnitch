@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ChainSnitch — Investigation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/workspace.css">
+</head>
+<body class="ws">
+  <!-- Ambient raster: dim and slow, so it never competes with the work. -->
+  <canvas class="raster" data-mode="ambient" aria-hidden="true"></canvas>
+
+  <div class="ws-app">
+    <!-- 1. Header / status bar -->
+    <header class="bar">
+      <a class="icon-btn" href="/cases" title="My cases" aria-label="Back to my cases">←</a>
+
+      <div class="bar__id">
+        <div class="bar__row">
+          <span class="badge" data-chain>—</span>
+          <span class="badge badge--mode" data-mode hidden></span>
+          <span class="state" data-state="running"><span class="state__dot"></span><span data-state-label>Connecting</span></span>
+          <span class="bar__seed" data-seed hidden>
+            seed <code data-seed-hash></code>
+            <button class="copy" type="button" data-copy-seed aria-label="Copy seed transaction hash">⧉</button>
+          </span>
+          <span class="bar__model" data-model></span>
+        </div>
+        <h1 class="bar__goal" data-goal>Loading case…</h1>
+      </div>
+
+      <div class="bar__tools">
+        <span class="bar__stats" data-stats hidden></span>
+        <div class="seg" data-speed role="radiogroup" aria-label="Replay speed" hidden>
+          <button type="button" role="radio" aria-checked="true" data-rate="1">1×</button>
+          <button type="button" role="radio" aria-checked="false" data-rate="2">2×</button>
+          <button type="button" role="radio" aria-checked="false" data-rate="Infinity">Instant</button>
+        </div>
+        <button class="btn btn--danger" type="button" data-stop disabled>Stop</button>
+        <button class="btn btn--primary" type="button" data-open-report disabled>Report</button>
+        <a class="btn btn--ghost" href="/cases">New case</a>
+      </div>
+    </header>
+
+    <div class="banner" role="alert" data-banner hidden>
+      <strong data-banner-title>Error</strong>
+      <span data-banner-text></span>
+      <button class="icon-btn icon-btn--sm" type="button" data-banner-close aria-label="Dismiss">✕</button>
+    </div>
+
+    <main class="ws-main">
+      <!-- 2. Agent log + steering -->
+      <aside class="panel-box log" aria-label="Agent log">
+        <div class="panel-box__head">
+          <h2>Agent log</h2>
+          <span class="panel-box__meta" data-log-count>0</span>
+        </div>
+        <ol class="log__list" role="log" aria-live="polite" data-log>
+          <li class="log__empty">Waiting for the first event…</li>
+        </ol>
+        <form class="composer" data-composer>
+          <label class="sr-only" for="composer-text">Message the agent</label>
+          <textarea id="composer-text" rows="2" placeholder="Message the agent…" data-composer-text></textarea>
+          <button class="composer__send" type="submit" aria-label="Send">↑</button>
+        </form>
+      </aside>
+
+      <!-- 3. Graph canvas -->
+      <section class="panel-box graph" aria-label="Money trail graph" data-graph>
+        <div class="graph__viewport" data-graph-viewport>
+          <div class="graph__world" data-graph-world>
+            <svg class="graph__edges" data-graph-edges aria-hidden="true">
+              <defs>
+                <marker id="arrow-fact" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#8fb0ff"/></marker>
+                <marker id="arrow-hypothesis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffd28a"/></marker>
+                <marker id="arrow-nosource" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#6b7183"/></marker>
+              </defs>
+            </svg>
+          </div>
+        </div>
+        <p class="graph__empty" data-graph-empty>The trail appears here as the agent draws it.</p>
+        <div class="graph__legend" aria-hidden="true">
+          <span><i class="lg lg--fact"></i>fact</span>
+          <span><i class="lg lg--hyp"></i>hypothesis</span>
+          <span><i class="lg lg--none"></i>no source</span>
+        </div>
+        <div class="graph__zoom">
+          <button class="icon-btn icon-btn--sm" type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button class="icon-btn icon-btn--sm" type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button class="icon-btn icon-btn--sm" type="button" data-zoom="fit" aria-label="Fit graph">⤢</button>
+        </div>
+      </section>
+
+      <!-- 4. Inspector -->
+      <aside class="panel-box inspector" aria-label="Inspector">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-tab="details">Inspector</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="evidence">Evidence <span data-ev-count>0</span></button>
+        </div>
+        <div class="inspector__body" data-inspector>
+          <p class="inspector__hint">Click a wallet, a transfer or an <span class="chip chip--static">EV</span> chip to inspect it.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Screen 3: final report -->
+  <dialog class="report" data-report aria-labelledby="report-title">
+    <header class="report__head">
+      <div>
+        <p class="report__kicker">Final report</p>
+        <h2 id="report-title" class="report__title">Findings</h2>
+        <p class="report__summary" data-report-summary></p>
+      </div>
+      <div class="report__actions">
+        <button class="btn btn--ghost" type="button" data-report-copy>Copy Markdown</button>
+        <button class="btn btn--ghost" type="button" data-report-download>Download .md</button>
+        <button class="btn btn--ghost" type="button" data-report-print>Print / PDF</button>
+        <button class="icon-btn" type="button" data-report-close aria-label="Close report">✕</button>
+      </div>
+    </header>
+    <article class="report__body md" data-report-body></article>
+  </dialog>
+
+  <div class="tip" data-tip role="tooltip" hidden></div>
+  <div class="menu" data-menu role="menu" hidden></div>
+  <div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/workspace.js"></script>
+</body>
+</html>

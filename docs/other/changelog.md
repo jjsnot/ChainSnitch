@@ -10,6 +10,11 @@
 
 ## 2026-12-18
 
+### Етап 9 — Контракт подій UI та відтворення Ronin
+- Збережено оригінальні `contract/types.ts`, `contract/README.md` та `contract/ronin_events.json`. Інтерфейс HTTP/SSE відокремлено від внутрішніх схем Grok та SQLite у майстер-промптах, плані пайплайна й `agent.md`.
+- Додано клієнт і проєкцію графа в `frontend/src/`, локальне API для розробки у `frontend/dev/replay.ts`, команди запуску в `README.md`. Повтор відтворює 23 події зі збереженням часу, паралельних ребер, сум у wei та посилань на докази. Можна зупинити кейс або вибрати записану відповідь.
+- Перевірено збіг трьох файлів з локальним ZIP, типи TypeScript, 5 тестів фронтенду та 10 перевірок Python. Обробники HTTP/SSE перевірено в пам’яті, бо середовище блокує відкриття порту. Живі Grok та FastAPI не запускались.
+
 ### Етап 8 — Цикл перевірки гіпотез на жорстких даних тулів (Hypothesis-Driven Verification)
 - Оновлено контракти (`docs/contracts/inputs.schema.json`, `docs/contracts/evidence.sql`, `docs/contracts/split_control.json`, `docs/contracts/test_contracts.py`) для підвищення ролі Grok без втрати Zero-Hallucination:
   - У `inputs.schema.json` додано ідентифікатор `H-XX`, опціональний `hypothesis_id` на 4 дослідницькі тули (`explore_node`, `inspect_complex_tx`, `score_mixer_exits`, `osint_investigate`), розширено `record_hypothesis` полями `test_tool` та `falsification_criteria`, додано дію `resolve_hypothesis` (`supported` / `refuted` / `inconclusive` виключно за новими жорсткими `EV`), додано 5-ту перевірку `hypotheses_tested` в `audit`, секцію `hypotheses` у `summary`, опціональні `ev_id`/`hypothesis_id` у `steer` та фільтр Bitcoin Bech32 (`bc1`/`tb1`) у тексті гіпотез.

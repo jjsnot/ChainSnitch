@@ -1,0 +1,268 @@
+/* Screen 1: my cases. Builds on styles.css. */
+
+body:has(.home:not([hidden])) { overflow-y: auto; }
+
+[hidden] { display: none !important; }
+
+/* ---------- Animated dashed frame ---------- */
+
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.frame__rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 18px;
+  fill: none;
+  stroke: rgb(185 206 255 / 0.78);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 10 9;
+  animation: march 1.9s linear infinite;
+  transition: stroke 0.3s;
+}
+
+@keyframes march { to { stroke-dashoffset: -38; } }
+
+/* ---------- List view ---------- */
+
+.home {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: clamp(72px, 14vh, 132px) clamp(24px, 5vw, 64px) 96px;
+}
+
+/* Quiet zone under the heading and the first rows: the raster
+   keeps breathing on the right and at the edges. */
+.home::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12% -12% -8% -30%;
+  pointer-events: none;
+  background: radial-gradient(closest-side,
+    rgb(10 11 16 / 0.85) 0%,
+    rgb(10 11 16 / 0.85) 40%,
+    rgb(10 11 16 / 0.55) 70%,
+    rgb(10 11 16 / 0) 100%);
+  animation: breathe 9s ease-in-out infinite alternate;
+}
+
+.home__head { margin-bottom: 48px; }
+
+.home__title { display: inline-block; }
+
+.cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 276px));
+  gap: clamp(20px, 3vw, 40px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.case {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  aspect-ratio: 1;
+  padding: 22px;
+  border-radius: 18px;
+  background: rgb(12 14 21 / 0.82);
+  backdrop-filter: blur(12px) saturate(1.2);
+  color: var(--ink);
+  text-decoration: none;
+  outline: none;
+  transition: transform 0.45s var(--ease-out), background 0.3s;
+}
+
+.case:hover,
+.case:focus-visible {
+  transform: translateY(-4px);
+  background: rgb(18 22 36 / 0.82);
+}
+
+.case:hover .frame__rect,
+.case:focus-visible .frame__rect {
+  stroke: var(--blue-hi);
+  animation-duration: 0.9s;
+}
+
+.case:focus-visible .frame__rect { stroke-width: 2.5; }
+
+.case__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.case__chain {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.07);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: #d8e3ff;
+}
+
+.case__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.case__status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.case[data-state="running"] .case__status { color: var(--blue-hi); }
+.case[data-state="waiting"] .case__status { color: #ffd28a; }
+.case[data-state="done"] .case__status { color: #9fe0b5; }
+.case[data-state="error"] .case__status { color: #ff9a8f; }
+.case[data-state="stopped"] .case__status { color: var(--faint); }
+
+/* A live case marches faster: the motion means the agent is working. */
+.case[data-state="running"] .frame__rect { stroke: rgb(111 151 255 / 0.75); animation-duration: 0.8s; }
+.case[data-state="waiting"] .frame__rect { stroke: rgb(255 210 138 / 0.6); }
+
+.case__goal {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 400 16px/1.45 var(--sans);
+  color: var(--ink);
+}
+
+.case__meta {
+  display: grid;
+  gap: 6px;
+  font: 500 11px/1.3 var(--mono);
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.case__tx { color: #dfe5f2; }
+
+/* The "new case" tile. */
+.case--new {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  background: rgb(14 16 24 / 0.5);
+}
+
+.case--new .frame__rect { stroke: rgb(214 226 255 / 0.9); }
+
+.case--new__plus {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: #f5f6f8;
+  color: #0a0b10;
+  font: 400 30px/1 var(--display);
+  transition: transform 0.45s var(--ease-out);
+}
+
+.case--new:hover .case--new__plus { transform: rotate(90deg); }
+
+.case--new__label { font: 400 18px/1.2 var(--display); }
+
+.case--new__sub { font-size: 13px; color: var(--muted); }
+
+/* ---------- Empty view ---------- */
+
+.starter {
+  position: relative;
+  width: min(560px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  padding: 36px 32px 32px;
+  border-radius: 22px;
+  background: rgb(14 16 24 / 0.6);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+.starter .frame__rect { rx: 22px; }
+
+.starter__steps {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.starter__steps li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  color: #dfe5f2;
+}
+
+.starter__n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgb(111 151 255 / 0.14);
+  font: 500 11px/1 var(--mono);
+  color: var(--blue-hi);
+}
+
+.starter__cta { text-decoration: none; }
+
+.starter + .below { margin-top: 22px; }
+
+.demo-link {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: rgb(214 222 240 / 0.3);
+  text-underline-offset: 4px;
+  transition: color 0.2s, text-decoration-color 0.2s;
+}
+
+.demo-link:hover { color: var(--ink); text-decoration-color: var(--blue-hi); }
+.demo-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 4px; }
+
+@media (max-width: 640px) {
+  .cases { grid-template-columns: 1fr; }
+  .case { aspect-ratio: auto; min-height: 220px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame__rect { animation: none; }
+}

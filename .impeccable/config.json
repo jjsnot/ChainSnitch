@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "frontend/web/screen-zero.css"
+        ],
+        "createdAt": "2026-12-18T15:27:51.136Z",
+        "reason": "Claude's judgment: the shimmer marks the single interactive word 'token', which the user asked to make alive and clickable; headings and body text stay solid"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "frontend/web/index.html"
+        ],
+        "createdAt": "2026-12-18T15:31:04.482Z",
+        "reason": "Claude's judgment: shimmer marks the single interactive word 'token' the user asked to make alive; all other text is solid"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-18T15:31:04.514Z",
+        "reason": "Claude's judgment: body face matches the Inter-style text in the user's Figma reference for this screen; display face is Unbounded"
+      }
+    ]
+  }
+}

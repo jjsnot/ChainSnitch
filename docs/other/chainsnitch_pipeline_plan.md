@@ -1,5 +1,7 @@
 # ChainSnitch — Пошаговый план пайплайна (Порядок вызовов, Тулы, Модели ИИ и Агенты)
 
+> **Контракт UI.** [types.ts](../../contract/types.ts) определяет публичные запросы и события. [Повтор Ronin](../../contract/ronin_events.json) показывает EVM-сценарий. Сценарий BTC → AVAX, дополнительные команды и будущие интеграции ниже описывают возможности движка вне текущего контракта UI. Для локального повтора доступны остановка и записанный выбор, см. [запуск](../../README.md).
+
 > **Основа:** синхронизировано с каноническим [master_prompt.md](./master_prompt.md), [tool_research.md](./tool_research.md) и контрактами `docs/contracts/` (FastAPI + SSE + SQLite WAL + React Flow + Grok + Mempool/Blockstream + THORChain Liquify Midgard/THORNode + Avalanche Data API / Routescan / Sourcify + локальные GraphSense TagPacks / OFAC SDN). Архитектурное правило: **код детерминированно собирает жёсткие доказательства (`EV-XX`) и считает баланс, а Grok ведёт научный цикл проверки гипотез (`record_hypothesis → hard tool with hypothesis_id → resolve_hypothesis`) поверх этих данных**.
 
 ---
@@ -11,7 +13,7 @@
 | **Deterministic Engine** | **Python 3.12 (0 LLM)** | На старте (ингест seed и индексной связки моста), внутри каждого жёсткого тула, в гейте `resolve_hypothesis`, перед синтезом и экспортом | Regex/checksum-парсинг, фетч tx (+ SQLite `api_cache`), индексная связка THORChain, детерминированное выполнение 4 жёстких тулов (`inspect_complex_tx`, `explore_node`, `osint_investigate`, `score_mixer_exits`), `Fraction`/Haircut учёт, минт `N-XX` / `EV-XX` / `C-XX` / `H-XX`, гейт `resolve_hypothesis`, `Citation Verifier`. | **Единственный**, кто мутирует узлы, рёбра, суммы, `EV-ID` и `observed` claims |
 | **Lead Investigator (Hypothesis Loop)** | **Grok** *(Fast/Reasoning или единая доступная модель через `LLMProvider`, `parallel_tool_calls=false`)* | На каждом открытом вопросе (`router_recipient_unclear`, атрибуция получателя, развилка 80/20, дальнейшее движение, неизвестный контракт, миксер) | Формулирует фальсифицируемые гипотезы `H-XX` с явной альтернативой и `test_tool`, вызывает 1 жёсткий тул с `hypothesis_id`, сопоставляет вернувшиеся `EV-YY` и закрывает `H-XX` (`supported` / `refuted` / `inconclusive`). | Только через 5 валидируемых действий (`hypotheses` и выбор тулов; без записи `observed` или сумм) |
 | **Skeptic Evaluator** *(изолированный аудит)* | **Grok** *(чистый изолированный контекст, без тулов)* | После формальной проверки перед финальным рендером досье | Проверяет все `C-XX` и `H-XX`: наличие жёстких `test_result` EV для каждой закрытой гипотезы (`hypotheses_tested`), учёт альтернатив, ложные выводы о кэш-ауте/личности/миксере и prompt injection. | Только вердикт `APPROVE` / `REOPEN_FRONTIER` / `REJECT` |
-| **Human Investigator** | **UI Spatial Steering** (`POST /steer`) | В любой момент (в `Co-Pilot` — на развилках; в `Autonomous` — прерывает очередь) | Кликает по узлу на графе: `Deep-Dive`, `Resolve Bridge`, `Score Mixer`, `Run OSINT`, `Prune Sink`, `Pin to Dossier`, подтверждает HITL-отправку Freeze Request. | Высший приоритет в `Interrupt Queue` |
+| **Human Investigator** | **UI Spatial Steering** (`POST /api/cases/{id}/steer`) | В любой момент (в `Co-Pilot` — на развилках; в `Autonomous` — прерывает очередь) | Кликает по узлу на графе: `Deep-Dive`, `Resolve Bridge`, `Score Mixer`, `Run OSINT`, `Prune Sink`, `Pin to Dossier`, подтверждает HITL-отправку Freeze Request. | Высший приоритет в `Interrupt Queue` |
 
 ---
 
@@ -41,7 +43,7 @@
 flowchart TD
     S0["STEP 0 · INTAKE (0–0.5s)<br/>Python Regex/EIP-55/vout → seed<br/>(+ Grok triage_v1 ТОЛЬКО если свободный текст)"]
     S1["STEP 1 · SEED & BRIDGE INDEX INGEST (0.5–3s, 0 LLM)<br/>1. fetch seed tx (BTC vout:0 → EV-01)<br/>2. bridge index linkage (THOR Midgard/THORNode → EV-02)<br/>3. outer destination tx (AVAX router tx → EV-03)<br/>4. Open frontier questions (router_recipient_unclear, attribution, splits) → SSE Push"]
-    S2A["STEP 2A · HUMAN INTERRUPT CHECK<br/>Очередь POST /steer (pause / focus / resume / stop)"]
+    S2A["STEP 2A · HUMAN INTERRUPT CHECK<br/>POST /api/cases/{id}/steer (SteerRequest)"]
     S2B["STEP 2B · COMPACT STATE (&lt;2k tok)<br/>Static lead_v1 + 5 schemas + Dynamic FRONTIER, HYPOTHESES, EVIDENCE"]
     S2C["STEP 2C · GROK HYPOTHESIS LOOP (1 tool / turn)<br/>1. record_hypothesis (H-XX + alternative + test_tool + falsification_criteria)<br/>2. Hard tool with hypothesis_id: inspect_complex_tx / osint_investigate / explore_node / score_mixer_exits<br/>3. resolve_hypothesis (H-XX → supported / refuted / inconclusive по новым EV)"]
     EX["STEP 2D · PYTHON POLICY, HARD EXEC &amp; RESOLUTION GATE<br/>Schema + Policy + Budget → жёсткий тул или проверка resolve_hypothesis<br/>→ Mint EV-YY / observed C-XX / Fraction ledger → SQLite WAL → SSE"]
@@ -140,7 +142,7 @@ flowchart TD
 4. **Step 2D · `POLICY_GATE + EXEC + SSE` (Код):**
    * `Policy Gate`: проверяет Pydantic-схемы, regex адресов (EVM `0x...` vs AVAX `X-avax1...` vs BTC), DLP-фильтр на OSINT (никаких секретов в запросах), оборачивает ответы OSINT в `UNTRUSTED_DATA`.
    * Выполняет тулы параллельно (`asyncio.gather`), мутирует SQLite `EvidenceGraph`, минтит новые `EV-XX`.
-   * Стримит на фронтенд: `step_log`, `graph_patch`, `hypothesis_added` (с `actor_id`).
+   * Отправляет события `CaseEvent` по SSE. Для журнала использовать `thought` (публичное описание), `tool_call`, `evidence` и `tool_result`. Только `graph_patch` с `data.actor` и упорядоченными `ops` меняет граф UI.
    * Логирует шаг, токены, latency и `EV-IDs` в **Langfuse (`@observe()`)**.
 
 5. **Step 2E · `SETTLEMENT MASKING` (Код):**
@@ -194,7 +196,7 @@ flowchart TD
 
 ## 5. Архитектура агентов: v1 (6 часов хакатона) vs v2 (Multi-Agent Swarm)
 
-Вся прелесть `EvidenceGraph` (SQLite WAL) + поля `actor_id` в каждом `GraphPatch` и SSE-событии — **v1 и v2 используют один и тот же бэкенд-движок без переписывания**:
+Вся прелесть `EvidenceGraph` (SQLite WAL) + поля `actor_id` во внутреннем журнале — **v1 и v2 используют один и тот же бэкенд-движок без переписывания**:
 
 | Аспект | **v1 — Хакатон (6 часов, 12:00–18:00)** | **v2 — Production / Post-Hackathon** |
 | :--- | :--- | :--- |
@@ -214,5 +216,5 @@ flowchart TD
 | `2–6s` | **Step 2 (H-01)** | **Grok (`lead_v1`) → Python `inspect_complex_tx`** | Grok открывает гипотезу `H-01` (`router_passthrough`: роутер переслал всю выплату одному получателю vs удержание/сплит) и вызывает `inspect_complex_tx(tx_ev="EV-03", focus="asset_flow", hypothesis_id="H-01")`. Python сверяет Avalanche Data API `internalTransactions` + Routescan `TransferOut` + Sourcify ABI → минтит `EV-04`, `EV-05` (`10.28855504 AVAX`, `economic_deliveries=1`), обновляет ledger и `C-01 (observed)`. | На панели гипотез `H-01: OPEN → TESTING`, на графе появляется реальный получатель `N-03` с 1 экономической доставкой. |
 | `6–9s` | **Step 2 (Resolve H-01)** | **Grok → Python Resolution Gate** | Grok вызывает `update_investigation(action="resolve_hypothesis", hypothesis_id="H-01", outcome="supported", support=["EV-04","EV-05"])`. Python проверяет, что `EV-04`/`EV-05` — свежие жёсткие `test_result` EV без конфликта. | `H-01` переходит в `SUPPORTED [EV-04, EV-05]`, `coverage: 100%` по плечу обмена. |
 | `9–15s` | **Step 2 (H-02)** | **Grok → Python `osint_investigate` (local)** | Grok проверяет гипотезу `H-02` (`service_association`: является ли `N-03` известной биржей/сервисом из TagPacks/OFAC?) через `osint_investigate(node_id="N-03", purpose="check_label", source="local", hypothesis_id="H-02")`. Python возвращает жёсткий `EV-06` (`no_match`, дата снимка) → Grok закрывает `H-02` как **`refuted`**! | В инспекторе `H-02: REFUTED [EV-06]` — `cashout = false` доказан проверкой реестра, а не догадкой. |
-| `15–22s` | **Step 2 (H-03 / HITL)** | **Grok / Оператор → `explore_node`** | При доступной истории AVAX Grok (или оператор через `POST /steer`) проверяет `H-03` (`onward_continuation`: ушли ли средства дальше с `N-03`?) через `explore_node(node_id="N-03", ..., hypothesis_id="H-03")` и закрывает `H-03`. *(Отдельно на `split_control.json` показывается выбор 80%-й ветки `H-01` при сохранении 20% открытыми.)* | Видна работа Pause / Focus / Resume и живое обновление статуса `H-03`. |
+| `15–22s` | **Step 2 (H-03 / HITL)** | **Grok / Оператор → `explore_node`** | При доступной истории AVAX Grok (или оператор через `POST /api/cases/{id}/steer`) проверяет `H-03` (`onward_continuation`: ушли ли средства дальше с `N-03`?) через `explore_node(node_id="N-03", ..., hypothesis_id="H-03")` и закрывает `H-03`. *(Отдельно на `split_control.json` показывается выбор 80%-й ветки `H-01` при сохранении 20% открытыми.)* | Видна работа Pause / Focus / Resume и живое обновление статуса `H-03`. |
 | `22–28s` | **Step 3–5** | **Pre-Eval → `skeptic_v1` → `summary_v1` → Local Render** | Python проверяет инварианты долей и `hypothesis_evidence`. `skeptic_v1` независимо валидирует `C-01` и `H-01..H-03` (`hypotheses_tested: true` → `APPROVE`). `summary_v1` упорядочивает факты и проверенные гипотезы, Python рендерит JSON / Markdown / печатный HTML. | Готовое проверяемое досье с таблицей подтверждённых и опровергнутых гипотез, 0 галюцинаций. |

@@ -10,6 +10,11 @@
 
 ## 2026-12-18
 
+### Stage 9 — UI event contract and Ronin replay
+- Preserved the original `contract/types.ts`, `contract/README.md` and `contract/ronin_events.json`. Distinguished public HTTP/SSE payloads from internal Grok and SQLite schemas in the master prompts, pipeline plan and `agent.md`.
+- Added the client and graph projection under `frontend/src/`, the local development API in `frontend/dev/replay.ts` and startup instructions in `README.md`. Replay preserves the timing of 23 events, parallel edges, wei strings and evidence references. Operators can stop or take the recorded branch.
+- Verified all three files against the local ZIP, TypeScript types, 5 frontend tests and 10 Python checks. HTTP/SSE handlers ran in memory because the environment blocks listening sockets. Live Grok and FastAPI were not run.
+
 ### Stage 8 — Hypothesis-Driven Verification Loop Grounded in Hard Tool Data
 - Upgraded specification contracts (`docs/contracts/inputs.schema.json`, `docs/contracts/evidence.sql`, `docs/contracts/split_control.json`, `docs/contracts/test_contracts.py`) to deepen Grok's analytical involvement while keeping Zero-Hallucination strict:
   - Added `H-XX` hypothesis IDs, optional `hypothesis_id` binding on all 4 investigative tools (`explore_node`, `inspect_complex_tx`, `score_mixer_exits`, `osint_investigate`), `test_tool` + `falsification_criteria` on `record_hypothesis`, and a new `resolve_hypothesis` action (`supported` / `refuted` / `inconclusive` strictly backed by hard `test_result` EVs). Extended `audit` with `hypotheses_tested` (5 checks + `C-XX`/`H-XX` `target_id`), extended `summary` with tested `hypotheses`, added optional `ev_id`/`hypothesis_id` to `steer`, and added Bitcoin Bech32 (`bc1`/`tb1`) address blocking in free-text fields.

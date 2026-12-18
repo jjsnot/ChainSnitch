@@ -1,0 +1,117 @@
+/* Screen zero only: the living "token" link. Builds on styles.css. */
+
+/* ---------- The living word ---------- */
+
+.token-link {
+  position: relative;
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.token-link__word {
+  position: relative;
+  color: transparent;
+  background: linear-gradient(100deg,
+    var(--blue) 0%, var(--blue-hi) 22%, #ffffff 30%, var(--blue-hi) 38%, var(--blue) 60%, #8fb0ff 80%, var(--blue) 100%)
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmer 5.5s linear infinite;
+}
+
+/* Dotted rest line + solid line that draws in on hover. */
+.token-link__word::before,
+.token-link__word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.1em;
+  height: 2px;
+  border-radius: 2px;
+}
+
+.token-link__word::before {
+  background: rgb(111 151 255 / 0.35);
+}
+
+.token-link__word::after {
+  background: linear-gradient(90deg, var(--blue), var(--blue-hi));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out);
+}
+
+.token-link__arrow {
+  display: inline-block;
+  margin-left: 0.08em;
+  font-size: 0.42em;
+  vertical-align: 0.95em;
+  color: var(--blue-hi);
+  opacity: 0.55;
+  transform: translate(-0.2em, 0.2em);
+  transition: transform 0.45s var(--ease-spring), opacity 0.3s;
+}
+
+.token-link__tip {
+  position: absolute;
+  right: -0.4em;
+  top: calc(100% + 14px);
+  translate: 0 6px;
+  padding: 8px 12px;
+  border: 1px solid rgb(111 151 255 / 0.35);
+  border-radius: 8px;
+  background: rgb(14 17 28 / 0.92);
+  backdrop-filter: blur(10px);
+  font: 500 12px/1 var(--mono);
+  letter-spacing: 0.04em;
+  color: #d8e3ff;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, translate 0.35s var(--ease-out);
+}
+
+.token-link__tip::before {
+  content: "";
+  position: absolute;
+  right: 1.9em;
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  border-left: 1px solid rgb(111 151 255 / 0.35);
+  border-top: 1px solid rgb(111 151 255 / 0.35);
+  background: rgb(14 17 28 / 0.92);
+}
+
+.token-link:hover .token-link__word,
+.token-link:focus-visible .token-link__word { animation-duration: 1.6s; }
+
+.token-link:hover .token-link__word::after,
+.token-link:focus-visible .token-link__word::after { transform: scaleX(1); }
+
+.token-link:hover .token-link__arrow,
+.token-link:focus-visible .token-link__arrow {
+  opacity: 1;
+  transform: translate(0.05em, -0.1em);
+}
+
+.token-link:hover .token-link__tip,
+.token-link:focus-visible .token-link__tip {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.token-link:active .token-link__word { filter: brightness(1.3); }
+
+.token-link:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+
+@keyframes shimmer { to { background-position: -250% 0; } }

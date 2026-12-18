@@ -5,6 +5,7 @@
 - **`docs/english/`** is the English mirror. Whenever updating docs in `docs/other/`, mirror the changes to `docs/english/`. If any discrepancy exists between the two folders, **`docs/other/` takes precedence**.
 
 ### Key Docs
+- `contract/types.ts` defines the UI HTTP and SSE payloads. Keep the original `contract/ronin_events.json` replay compatible. Use `frontend/src/contract.ts` for frontend imports and projection. Internal Grok inputs and SQLite records remain under `docs/contracts/`.
 - `docs/other/chain_snitch_playbook.md` — Hackathon intel (Grok Build Hackathon Vienna), sponsor angles, competitor landscape, academic papers, 10-step plan.
 - `docs/other/product_architecture_and_demo.md` — End-to-end User UX, under-the-hood technical architecture, 10 deterministic forensic tools, 6-hour build plan, 3 demo variants.
 - `docs/other/architecture_board.html` — Interactive Miro-style architecture board (English mirror at `docs/english/architecture_board.html`).
@@ -21,7 +22,7 @@
 2. **Model-Agnostic LLM Layer (Grok Default):** Use `Grok API` (`Fast` + `Reasoning` tiers) as the default for hackathon demo and testing, behind a unified `LLMProvider` interface (`backend/harness/providers.py`) supporting any API model (OpenAI, Anthropic, Gemini, OpenRouter, Ollama).
 3. **v2-Ready Pluggable Brain & Multi-Agent:**
    - Keep `backend/forensics/`, `EvidenceGraph`, and `Citation Verifier` strictly decoupled from the LLM loop behind `AgentBrain` (`backend/harness/base.py`) so external coding agents (**Codex, Claude Code, Antigravity, Grok Build**) can later plug in as the main orchestrator via a thin MCP server (`backend/mcp_server.py`).
-   - Include `actor_id` on every SSE event and `GraphPatch` from Day 1 (`"lead_agent"` in v1) so parallel specialist sub-agents (`ChainTracer`, `BridgeMixer`, `OSINT`, `Skeptic`) slot in without rewriting backend or frontend.
+   - Keep `actor_id` on every internal event and graph mutation from Day 1 (`"lead_agent"` in v1) so parallel specialist sub-agents (`ChainTracer`, `BridgeMixer`, `OSINT`, `Skeptic`) slot in without rewriting backend or frontend.
 4. **Sponsor & Domain Guardrails:**
    - **Avalanche C-Chain (Team1):** Etherscan V2 free tier excludes Avalanche (`43114`) — use free **Routescan (Snowtrace API)** or **AvaCloud Data API**.
    - **Attribution (Vienna / ABC Research):** Load open **GraphSense TagPacks (YAML)** + **OFAC SDN** + **Etherscan Labels** into local SQLite (`<1ms` lookup).
