@@ -1,6 +1,7 @@
 """Immutable engine observations. All native amounts use integer base units."""
-from dataclasses import dataclass
+
 import re
+from dataclasses import dataclass
 
 
 def units(value: int) -> int:
@@ -79,9 +80,14 @@ class Attribution:
     as_of: str
 
     def __post_init__(self):
-        if units(self.chain) not in (1, 43114) or evm_address(self.address) != self.address:
+        if (
+            units(self.chain) not in (1, 43114)
+            or evm_address(self.address) != self.address
+        ):
             raise ValueError("Expected a normalized address and supported chain")
-        if not all(s.strip() and s.isprintable() for s in (self.label, self.source, self.as_of)):
+        if not all(
+            s.strip() and s.isprintable() for s in (self.label, self.source, self.as_of)
+        ):
             raise ValueError("Attribution requires a label, source and snapshot date")
 
 

@@ -76,7 +76,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 
 ### 3 Sharp Differentiation Angles (Answering "How Are You Better Than TRM / trace.ai?")
 1. **Sovereignty & Auditability Over $100k Black Boxes (B2G / European Agencies):** Chainalysis and TRM are closed US cloud black boxes. European courts and national agencies face strict *data sovereignty* (cannot upload sensitive investigations to a third-party SaaS) and *explainability* requirements (algorithms and attribution sources must be auditable). ChainSnitch is an **open-source, self-hostable agentic layer built on GraphSense TagPacks and deterministic heuristics**.
-2. **Interactive Human-in-the-Loop Harness ("Cursor for Forensics") vs. "One-Button Report" (`trace.ai`):** Static report generators break down on ambiguous forks (mixers, exchanges, bridges). ChainSnitch streams a live spatial graph, surfaces hypotheses with confidence scores, and lets the human investigator click any node to steer the agent (*spatial steering*).
+2. **Interactive Human-in-the-Loop Harness ("Cursor for Forensics") vs. "One-Button Report" (`trace.ai`):** Static report generators break down on ambiguous forks (mixers, exchanges, bridges). ChainSnitch streams a live spatial graph, surfaces hypotheses with heuristic scores, and lets the human investigator click any node to steer the agent (*spatial steering*).
 3. **Zero-Hallucination Evidence Graph:** Every claim in the graph and exported dossier is structurally bound to a verified `evidence_id` (tx hash, block number, exact amount).
 
 ---
@@ -88,7 +88,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 | Platform | Users | Core Superpower | What We Borrow for ChainSnitch |
 | :--- | :--- | :--- | :--- |
 | **Chainalysis Reactor** | FBI, IRS-CI, police, top exchanges | Interactive graph, cluster collapsing, DEX/bridge unpacking, courtroom evidence | **Interactive graph + verifiable dossier** with every claim linked to a tx hash |
-| **TRM Labs / Elliptic** | Banks, compliance, VASPs | Holistic cross-chain tracing, transparent risk scores & confidence levels | **Unified cross-chain graph** + explicit confidence scores per hypothesis |
+| **TRM Labs / Elliptic** | Banks, compliance, VASPs | Holistic cross-chain tracing, transparent risk scores & confidence levels | **Unified cross-chain graph** + explicit heuristic scores per hypothesis |
 | **MetaSleuth** (BlockSec) | Web3 security, hack researchers | Automated fund-flow trees, deep DeFi/smart contract parsing | **Automated DeFi unpacking** (swap/bridge semantics instead of raw hex) |
 | **Breadcrumbs** | Independent sleuths, journalists | Custom visual canvas + OSINT overlays (Telegram, X, forums) directly on nodes | **Human-in-the-Loop board**: pruning branches, pinning notes, OSINT cards |
 | **Arkham Intelligence** | ZachXBT, analysts, traders | Entity deanonymization (real organization/exchange names, not raw addresses) | **Entity aggregation** ("Binance Hot Wallet", "Tornado 100 ETH", "THORChain Router") |
@@ -116,7 +116,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 - **Bybit Hack / Lazarus Group ($1.4B+, DPRK):** Textbook modern laundering — massive instant fan-out + heavy **THORChain** cross-chain ETH → BTC swaps bypassing KYC.
 - **Tornado Cash & Ronin/Harmony Bridges:** Demonstrates how timing/gas/relayer heuristics combined with OFAC SDN sanctions lists expose high-confidence post-mixer trails.
 
-> **Hero Demo Tip:** Pick **1 real, clean, publicly documented incident** (5–12 hops: exploit → DEX swap → cross-chain bridge or mixer → CEX deposit / sanctioned cluster) and let ChainSnitch unravel it live in 45 seconds — while also letting judges paste any address of their choice!
+> **Primary demo** — the [Ronin branch](./testing_and_evals.md) with two zero opening balances and a mixed-funds control. Show Stars Arena and the unrelated swap separately.
 
 ---
 
@@ -185,10 +185,9 @@ flowchart LR
 ```
 
 ### 2-Minute Winning Live Demo Script (Zero Slides!)
-- **0:00–0:20 (Hook + Input):** *"Tracing cross-chain laundering today takes weeks in $100k black-box tools, while Claude Code hallucinates and drowns in raw JSON. Here is a real exploit — we paste 1 tx hash."*
-- **0:20–1:05 (Live Agentic Magic):** Grok-powered harness runs live: graph expands in real time → detects peeling chain → unpacks DEX swap → crosses a bridge (ETH → AVAX or BTC via THORChain!) → hits a mixer and ranks exit candidates using timing/gas heuristics → flags OFAC/TagPacks hits in red.
-- **1:05–1:35 (Human-in-the-Loop Wow Moment):** Click a node directly on the graph → **"Investigate branch + Run OSINT"** → agent prunes exchange noise, follows the clean branch to the final CEX cash-out deposit, and surfaces an off-chain OSINT hit.
-- **1:35–2:00 (Verifiable Output):** Click **"Export Verifiable Case Dossier"** → instant structured report with clickable tx hash proofs, ready-to-send CEX freeze request template, and Langfuse audit trail. *"Zero hallucinated hashes. Court-ready evidence in 90 seconds."*
+- `0:00–0:55` Verify the 500 and 5 ETH receipts with zero opening balances.
+- `0:55–1:25` Show why the later 750 ETH deposit receives `mixed_funds`.
+- `1:25–2:00` Verify the evidence types. Leave the alleged ETH → BTC link in the THORChain incident unresolved.
 
 ---
 
@@ -229,7 +228,7 @@ Each step includes a **short ready-to-use agent prompt** so you can deep-dive on
 ### Step 7. Spec the 4 Core Forensic Heuristic Modules
 *Goal:* Write crisp Python specs/pseudocode for FIFO taint, cross-chain bridge matching, mixer timing/gas scoring, and OSINT enrichment (<2s execution).
 > **Agent Prompt:**
-> `Write clear specifications and Python pseudocode for 4 deterministic ChainSnitch forensic modules: (1) FIFO/Haircut Taint Propagation, (2) Cross-Chain Bridge Matcher (THORChain Midgard + EVM bridges), (3) Mixer Heuristic Scorer (time delta, gas price match, address reuse, FIFO candidate ranking with confidence score), and (4) Off-Chain OSINT Enricher (via Apify/Olostep). Keep everything simple and fast (<2s per call).`
+> `Write clear specifications and Python pseudocode for 4 deterministic ChainSnitch forensic modules: (1) FIFO/Haircut Taint Propagation, (2) Cross-Chain Bridge Matcher (THORChain Midgard + EVM bridges), (3) Mixer Heuristic Scorer (time delta, gas price match, address reuse, FIFO candidate ranking with heuristic score), and (4) Off-Chain OSINT Enricher (via Apify/Olostep). Keep everything simple and fast (<2s per call).`
 
 ### Step 8. Split Roles for 2 Developers & Plan the 6-Hour Sprint
 *Goal:* Create an hour-by-hour execution plan for `12:00–18:00` with a frozen API contract in Hour 1, working MVP by `15:30`, polish until `17:15`, and hard code freeze at `17:30`.

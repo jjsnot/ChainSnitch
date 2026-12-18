@@ -8,7 +8,7 @@
 - `docs/other/chain_snitch_playbook.md` — Hackathon intel (Grok Build Hackathon Vienna), sponsor angles, competitor landscape, academic papers, 10-step plan.
 - `docs/other/product_architecture_and_demo.md` — End-to-end User UX, under-the-hood technical architecture, 10 deterministic forensic tools, 6-hour build plan, 3 demo variants.
 - `docs/other/architecture_board.html` — Interactive Miro-style architecture board (English mirror at `docs/english/architecture_board.html`).
-- `docs/other/testing_and_evals.md` — Code testing pyramid (`pytest` + Record-Replay), 5 real on-chain Ground-Truth benchmark cases, `pass^k` evals, and pre-demo smoke test.
+- `docs/other/testing_and_evals.md` — Code testing pyramid (`pytest` + Record-Replay), pinned Ronin, Stars Arena, Euler, THORChain and attribution controls, `pass^k` evals, and pre-demo smoke test.
 - `docs/other/changelog.md` — Detailed stage-by-stage project changelog (English mirror at `docs/english/changelog.md`).
 - `docs/other/ai-agent-engineering-standard.md` — Team production AI agent engineering standard (KV-cache, fail-closed validation, Lethal Trifecta, `pass^k` evals).
 

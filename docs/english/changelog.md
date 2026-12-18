@@ -49,3 +49,9 @@
 - Added immutable native movements, balance classification, ETH/BTC matching and case-scoped citation rendering in `backend/forensics` and `backend/harness/verifier.py`. Unknown opening balances stay hypotheses.
 - Updated README, agent guidance, both architecture documents and boards. Deferred FIFO, Haircut and calibration. Added pytest configuration and ignores.
 - Verification — 21 unit tests passed in `tests/unit/test_evidence.py`. Real capture checks follow separately.
+
+### Stage 7 — Reproducible benchmarks and corrected demo · 2026-12-18
+- Supersedes the Stage 5 verification claim. Added pinned expectations in `evals/cases`, an offline `evals.replay` entry point, 37 public responses with request URLs and SHA-256 digests in `tests/fixtures`, and integration tests. Both testing guides, playbooks, architecture specs and boards now use the Ronin branch. Updated README and agent guidance.
+- Checked same-block activity before trusting later direct credits in `backend/forensics/routescan.py`. The two recipients opened at zero. A later receipt of 750 ETH is mixed. The verifier shows the opening balance. Normalized Python formatting and updated unit tests.
+- Corrected Euler. Separated Stars Arena and Ronin gross transfers, a successful independent ETH/BTC swap and an unresolved THORChain incident. The Binance control tests attribution only. Platypus remains outside the active set.
+- Verification — 35 offline tests on Python 3.12, Ruff, both board scripts and local Markdown links passed. Live Routescan opening balances matched replay for all three demo transfers. No live LLM or SSE evaluation.

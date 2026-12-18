@@ -18,9 +18,9 @@ You open `ChainSnitch` in the browser. Zero marketing bloat, zero login wall —
      - Tracing by pre-credit balance
      - Mode: `Autonomous` (runs end-to-end) or `Co-Pilot` (pauses on mixers/bridges for human confirmation).
 2. **Three 1-Click Hero Cases Underneath (for instant demoing):**
-   - `[Case 1: Cross-Chain Heist ETH → AVAX / THORChain → CEX]`
-   - `[Case 2: Tornado Cash Mixer Exit + Gas/Timing Correlation]`
-   - `[Case 3: Peeling Chain Scam → Binance Off-Ramp]`
+   - `[Ronin · 500 ETH → 5 ETH · 750 ETH mixed_funds]`
+   - `[Stars Arena · Avalanche · 11 internal transfers]`
+   - `[Independent THORChain swap · ETH → BTC]`
    *(Judges can either click a real documented heist or paste any address of their own live.)*
 
 ---
@@ -31,11 +31,10 @@ Clicking **"Start Investigation"** transitions smoothly into a **3-panel live wo
 
 #### 1. Left Panel — `Agent Reasoning & Hypotheses` (Live Grok Harness Feed)
 Structured real-time investigative step cards instead of a wall of markdown:
-- `Step 1 · TRIAGE` — *"Detected 48.2 ETH outflow from 0x7a1... on Ethereum (block #21409112)."*
-- `Step 2 · SEMANTIC UNPACK` — *"Tx 0x9f2... unpacked as Uniswap V3 swap → 162,400 USDC, followed by THORChain Router deposit."*
-- `Step 3 · CROSS-CHAIN HOP` — *"Matched THORChain Midgard outbound leg: 1.64 BTC received at bc1q9... (+4m 12s)."*
-- `Step 4 · ATTRIBUTION HIT` — *"Red alert (OFAC / GraphSense TagPack): intermediary interacted with Tornado Cash 10 ETH Pool."*
-- **Active Hypotheses Drawer** with transparent heuristic scores (`score 87/100`) and clickable `[EV-04]` evidence chips that highlight the exact node/edge on the graph.
+- `EV-01 · 500 ETH` — first transaction in the block, opening balance 0 wei.
+- `EV-02 · 5 ETH` — the next recipient also started with 0 wei.
+- `EV-03 · 750 ETH` — a later deposit to the first recipient has a mixed balance. Mark it `mixed_funds`.
+- **Active Hypotheses Drawer** with transparent heuristic scores (`score 87/100`) and clickable `[EV-03]` evidence chips that highlight the exact node/edge on the graph.
 
 #### 2. Center Panel — `Spatial Evidence Canvas` (Live Interactive Graph)
 Powered by React Flow (`@xyflow/react`) — grows live as the agent investigates:
@@ -103,7 +102,7 @@ One click on **"Export Case Dossier"** generates a clean preview + downloadable 
 Python preserves direction, transaction hash, movement position and integer amounts in wei or satoshis. Every tracing edge retains its underlying transfer.
 
 - `ObservedFact` records a confirmed inbound transfer with a verified zero opening balance.
-- `Hypothesis` marks positive balances as `mixed_funds` and missing balances as `unknown_balance`. Internal calls and later transactions in the block require exact pre-credit state.
+- `Hypothesis` marks positive balances as `mixed_funds` and missing balances as `unknown_balance`. Later transactions require a same-block activity check. Internal calls need exact pre-credit state.
 - `Attribution` requires a dated source. A transfer alone cannot establish ownership.
 - `VerifiedSwap` requires both matched legs and the specific BTC output.
 
@@ -146,18 +145,19 @@ Each investigation executes as an async loop over a **Frontier Priority Queue**:
 - **12:45–14:30 (Core Engine + Live Canvas):** Dev A builds Grok Agent Loop + 6 core tools + live SSE. Dev B builds custom node cards, `AgentFeed`, and clickable `NodeInspector`.
 - **14:30–15:30 (MVP INTEGRATION):** Wire real backend to frontend. By **15:30**, Hero Case runs live end-to-end on Grok API and streams onto the graph!
 - **15:30–17:00 (Prize-Winning Polish):** Dev A adds `score_mixer_exits` + `osint_investigate` (Olostep/Apify) + **Langfuse** + `compile_case_dossier` (Freeze Request). Dev B adds **Spatial Steering** buttons + `Timeline Scrubber` + `DossierModal`.
-- **17:00–17:30 (Cache Warmup & QA):** Run all 3 Hero Cases so SQLite read-through cache is warm (zero 429 risk during judging).
+- **17:00–17:30 (Cache Warmup & QA):** Run all 3 independent examples so SQLite read-through cache is warm (zero 429 risk during judging).
 - **17:30–18:00 (Code Freeze + 3 Timed 2-Minute Demo Rehearsals).**
 
 ---
 
 ## PART 3: 3 Presentation Variants (2 Minutes, ZERO Slides)
 
-### Variant A — "Live Cross-Chain Heist Hunt" *(Recommended Default for Both Prizes)*
-- `0:00–0:15` Hook: *"Cross-chain tracing takes weeks in $100k black boxes, and Claude Code hallucinates hashes. Here's a real heist — watch live."* Click `Start Investigation`.
-- `0:15–0:55` Live graph streams in real time: peeling chain → DEX swap → **cross-chain jump via THORChain / Avalanche C-Chain** → red `OFAC / GraphSense TagPack` alert → auto-stop at `CEX Deposit`.
-- `0:55–1:25` **Human-in-the-Loop Steering:** Click a node → hit `Score Mixer Exits` or `Run OSINT` → see ranked timing/gas candidates + Olostep off-chain hit.
-- `1:25–1:55` Click `Export Case Dossier` → instant court-ready proof table + `CEX Freeze Request` + **Langfuse Audit Trail**. *"Zero hallucinated hashes. Open GraphSense TagPacks standard."*
+### Variant A — Ronin on Ethereum
+
+- `0:00–0:25` Open the [Ronin branch](../../evals/cases/native.json) and show the 500 ETH receipt and zero opening balance.
+- `0:25–0:55` Follow the 5 ETH payment. Inspect its recipient and source record.
+- `0:55–1:25` Show the subsequent 750 ETH deposit. The existing 32,103,411,039,000 wei triggers `mixed_funds`. Leave onward allocation unresolved.
+- `1:25–2:00` Show the verifier rejecting a hypothesis promoted to fact. Open the independent ETH → BTC swap separately.
 
 ### Variant B — "ChainSnitch vs Vanilla Coding Agent" *(Tailored for SpaceXSI €1,500 Main Prize)*
 - `0:00–0:25` Show a vanilla CLI coding agent choking on a 10k-tx wallet (context overflow, noisy text, missed bridge hop).

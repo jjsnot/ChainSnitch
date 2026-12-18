@@ -3,12 +3,20 @@ from unittest.mock import Mock
 
 import pytest
 
-from backend.forensics.evidence import Attribution, Hypothesis, ObservedFact, Transfer, classify
+from backend.forensics.evidence import (
+    Attribution,
+    Hypothesis,
+    ObservedFact,
+    Transfer,
+    classify,
+)
 from backend.forensics.routescan import trace_inbound
 from backend.harness.verifier import CitationVerifier, Record
 
 ETH = 10**18
-INCOMING = Transfer(1, "0x" + "a" * 64, 101, 0, "0x" + "1" * 40, "0x" + "2" * 40, 10 * ETH)
+INCOMING = Transfer(
+    1, "0x" + "a" * 64, 101, 0, "0x" + "1" * 40, "0x" + "2" * 40, 10 * ETH
+)
 
 
 @pytest.mark.parametrize("bad", [True, -1, 0.1, "100", 10.0])
@@ -35,18 +43,31 @@ def test_opening_balance_separates_movement_from_inference():
     assert classify(INCOMING, 1).reason == "mixed_funds"
 
 
-@pytest.mark.parametrize("payload", [
-    {"status": "0", "result": "0"}, {"status": "1", "result": 0.0},
-    {"status": "1", "result": "-1"}, None, {}, [], TimeoutError(),
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": "0", "result": "0"},
+        {"status": "1", "result": 0.0},
+        {"status": "1", "result": "-1"},
+        None,
+        {},
+        [],
+        TimeoutError(),
+    ],
+)
 def test_unknown_is_never_zero(payload):
     get = Mock(side_effect=[payload])
     assert trace_inbound(INCOMING, get).reason == "unknown_balance"
 
 
-@pytest.mark.parametrize("change", [
-    {"internal_row": 0}, {"tx_index": 1}, {"sender": INCOMING.recipient},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"internal_row": 0},
+        {"block": 0},
+        {"sender": INCOMING.recipient},
+    ],
+)
 def test_previous_block_is_insufficient(change):
     get = Mock()
     assert trace_inbound(replace(INCOMING, **change), get).reason == "unknown_balance"
@@ -57,16 +78,28 @@ def test_case_scoped_typed_rendering():
     fact = ObservedFact(INCOMING)
     label = Attribution(1, INCOMING.recipient, "Example", "Test source", "2026-12-18")
     guess = Hypothesis(INCOMING, 90 * ETH, 90)
-    records = [Record("A", f"EV-0{i}", e) for i, e in enumerate([fact, label, guess], 1)]
+    records = [
+        Record("A", f"EV-0{i}", e) for i, e in enumerate([fact, label, guess], 1)
+    ]
     verifier = CitationVerifier("A", records)
-    claims = [dict(case_id="A", ev_id=r.ev_id, kind=type(r.evidence).__name__) for r in records]
+    claims = [
+        {"case_id": "A", "ev_id": r.ev_id, "kind": type(r.evidence).__name__}
+        for r in records
+    ]
     text = verifier.render(claims)
     assert f"{INCOMING.sender} → {INCOMING.recipient}, {10 * ETH} wei" in text
     assert "Example per Test source as of 2026-12-18" in text
-    assert "mixed_funds, score 90/100" in text and "%" not in text
+    assert (
+        "mixed_funds, opening balance 90000000000000000000 wei, score 90/100" in text
+        and "%" not in text
+    )
     for extra in (
-        {"ev_id": "EV-99"}, {"case_id": "B"}, {"kind": "Bridge"},
-        {"kind": "Attribution"}, {"amount_wei": 50}, {"tx_hash": "0xfake"},
+        {"ev_id": "EV-99"},
+        {"case_id": "B"},
+        {"kind": "Bridge"},
+        {"kind": "Attribution"},
+        {"amount_wei": 50},
+        {"tx_hash": "0xfake"},
         {"sender": INCOMING.recipient, "recipient": INCOMING.sender},
         {"text": "The recipient is Binance [EV-01]"},
     ):
