@@ -4,23 +4,27 @@ Python 3.12, FastAPI, the official `xai-sdk` (Responses API with native server-s
 
 ## Configuration
 
-Copy `.env.example` to `.env` before running live Grok investigations:
+Copy `.env.example` to `.env` before running live Grok investigations (works with direct xAI Console `xai-…` OR OpenRouter `sk-or-v1-…` running real `x-ai/grok-4.7`):
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `XAI_API_KEY` | xAI API key. Never committed. | *(required for live Grok)* |
-| `GROK_MODEL` | Grok model ID issued for the event. | `grok-4.20` |
-| `XAI_BASE_URL` | Base URL for OpenAI-compatible fallback. | `https://api.x.ai/v1` |
-| `GROK_USE_NATIVE_TOOLS` | Enable xAI server-side `web_search`, `x_search`, `code_execution`. | `true` |
-| `MAX_STEPS` | Safety stop for one case. | `30` |
+| `XAI_API_KEY` | xAI Console or OpenRouter API key. Never committed. | *(required for live runs)* |
+| `GROK_MODEL` | Grok model ID (`x-ai/grok-4.7` on OpenRouter, `grok-4.20` on xAI). | `x-ai/grok-4.7` |
+| `XAI_BASE_URL` | Base URL (`https://openrouter.ai/api/v1` or `https://api.x.ai/v1`). | `https://api.x.ai/v1` |
+| `GROK_USE_NATIVE_TOOLS` | Use xAI gRPC server-side tools (`true` for direct `console.x.ai`, `false` for OpenRouter). | `true` |
+| `OPENROUTER_WEB_SEARCH` | Enable OpenRouter web plugin for client-side `web_search` OSINT tool. | `true` |
+| `OLOSTEP_API_KEY` | Optional sponsor Olostep API key (takes priority for `web_search` when set). | *(optional)* |
+| `MAX_STEPS` | Hard step limit per case. | `30` |
+| `CASE_TIMEOUT_SECONDS` | Hard wall-clock timeout per case. | `120` |
+| `MAX_TOKENS` | Hard token budget per case. | `120000` |
 | `DATA_DIR` | Local cache and case event logs (git-ignored). | `./data` |
 | `CORS_ORIGINS` | Comma-separated allowed origins for the frontend. | `http://localhost:3000,http://127.0.0.1:3000` |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | Optional Langfuse tracing of steps and tool calls. | *(disabled)* |
 
 ## Agent loop
 
-1. `POST /api/cases` validates `chain` (`1` or `43114`) and `tx_hash` (`0x` + 64 hex), creates the case, starts the background task and returns `201 { case_id }`.
-2. **Seed ingest (step 0).** Before Grok's first turn, the backend runs `inspect_tx` on the seed transaction and emits `tool_call`, `evidence*` and `tool_result` so the first verified records appear immediately. Grok still owns all graph drawing decisions (`update_graph`).
+1. `POST /api/cases` validates `chain` (`1` or `43114`) and either `tx_hash` (`0x` + 64 hex) or `address` (`0x` + 40 hex), creates the case, starts the background task and returns `201 { case_id }`.
+2. **Seed ingest (step 0).** Before Grok's first turn, the backend runs `inspect_tx` (for `tx_hash`) or `explore_address` (for `address`) and emits `tool_call`, `evidence*` and `tool_result` so the first verified records appear immediately. Grok still owns all graph drawing decisions (`update_graph`).
 3. **Hybrid Grok loop (`step = 1..MAX_STEPS`).**
    - Call Grok via `xai-sdk` with the versioned system prompt, conversation state, native server-side tools (`web_search`, `x_search`, `code_execution`) and client-side forensic tools.
    - Any server-side tool invocations and citations returned by xAI are recorded as `tool_call` (`origin: "server"`), `evidence` (`kind: "page"`, assigned `EV-xx`) and `tool_result` events so the UI renders X/Web OSINT and Python analysis uniformly.
@@ -40,7 +44,7 @@ The system prompt and tool list never change mid-case. The loop never overrides 
 - **`x_search`** — live search across X (Twitter) posts and threads (e.g. investigator threads, security alerts). Returned X URLs are recorded as `Evidence(kind="page")` with `EV-xx` IDs.
 - **`code_execution`** — sandboxed Python runtime hosted by xAI for exact calculations, calldata inspection or timestamp checks.
 
-### Client-side forensic tools (5 tools)
+### Client-side forensic tools (6 tools)
 
 #### `inspect_tx`
 `{chain, tx_hash}` → fetches the transaction, receipt (`status == 0x1` required) and internal transfers from Routescan.
@@ -48,7 +52,10 @@ The system prompt and tool list never change mid-case. The loop never overrides 
 For each non-zero native movement the backend records an immutable `Evidence(kind="transfer")` containing the normalized transfer, opening balance check and untouched raw API responses. Grok receives a compact summary: `ev_id`, `from`, `to`, `amount`, `amount_wei`, `block`, `timestamp`, `recipient_opening_balance_wei` (`"0"`, positive decimal string, or `null`), `internal_row`, and verified labels/tags for both addresses.
 
 #### `explore_address`
-`{chain, address, direction: "in" | "out" | "both", from_block?, to_block?, limit = 10, cursor?}` → lists native normal and internal transfers for `address` in ascending block order, enriched identically to `inspect_tx`. Returns `next_cursor` when more rows exist. Concurrency is bounded (`asyncio.Semaphore(4)`) with exponential backoff on HTTP 429 and SHA-256 disk caching.
+`{chain, address, direction: "in" | "out" | "both", from_block?, to_block?, limit = 10, cursor?, include_erc20 = false}` → lists native normal and internal transfers (plus ERC-20 `tokentx` transfers when `include_erc20=true`) for `address` in ascending block order, enriched identically to `inspect_tx`. Returns `next_cursor` when more rows exist. Concurrency is bounded (`asyncio.Semaphore(4)`) with exponential backoff on HTTP 429 and SHA-256 disk caching.
+
+#### `web_search`
+`{query, max_results = 3}` → searches the live web/X for off-chain OSINT context (using sponsor **Olostep** when `OLOSTEP_API_KEY` is configured, or OpenRouter's live web plugin). Every retrieved URL is cached and recorded as immutable `Evidence(kind="page")` with an `EV-xx` ID. Returned text is framed strictly as untrusted data.
 
 #### `check_thorchain_swap`
 `{tx_hash}` → checks an Ethereum (`chain: 1`) native transfer against THORChain Midgard (`/v2/actions?txid=...`) and verifies the matching Bitcoin leg on Mempool.space (`/api/tx/{btc_txid}`).
@@ -99,12 +106,12 @@ Otherwise opening balance is `null` (`unknown_balance`). Internal transfers alwa
 
 **Read-through cache.** Successful JSON responses are stored under `DATA_DIR/cache/{sha256(url)}.json` along with `fetched_at` (UTC ISO 8601) and `sha256` of the raw body. `Evidence.sources` exposes both.
 
-**Attribution store (`backend/data/labels.json`).** Shipped with real, sourced public labels compiled from:
+**Attribution store (`backend/data/labels.json` + `backend/data/tagpack_vienna.yaml`).** Shipped with 1,277+ real, sourced public labels compiled from:
 - OFAC SDN sanctioned digital currency addresses (Ethereum + Bitcoin, `0xB10C/ofac-sanctioned-digital-currency-addresses`),
 - High-signal Etherscan public labels (major CEX hot wallets, bridges, mixers, Tornado Cash, Ronin Bridge Exploiter, THORChain routers, exploiters),
-- Verified Avalanche C-Chain / Stars Arena entries.
+- **GraphSense TagPack YAML** (`backend/data/tagpack_vienna.yaml`), parsed natively via `AttributionStore.parse_tagpack_yaml` (compatible with `graphsense/graphsense-tagpacks` schema: `currency`, `address`, `label`, `category`, `source`, `lastmod`).
 
-Every entry carries `{chain, address, label, tags, source, date}` (GraphSense TagPack provenance style).
+Every entry carries `{chain, address, label, tags, source, date}` provenance. External tool output can never write to the attribution store.
 
 ## Evidence IDs, citations & dossier export
 
@@ -122,6 +129,11 @@ Every entry carries `{chain, address, label, tags, source, date}` (GraphSense Ta
 ## Recorded runs (`recordings/`)
 
 `GET /api/replays` reads `ReplayInfo` headers from `recordings/*.json`. `GET /api/replays/{name}` returns the `CaseEvent[]` array for client-side pacing by `t_ms`.
+
+Three verified live runs recorded with `x-ai/grok-4.7` ship in `recordings/`:
+- `recordings/ronin.json` — 67 events, 10/10 verified citations (`0` bad), includes live web OSINT (OFAC / FBI Lazarus attribution).
+- `recordings/stars_arena.json` — 40 events, 22/22 verified citations (`0` bad), maps all 12 exploit transfers + same-day 266,000 AVAX drain + CertiK/SlowMist postmortem OSINT.
+- `recordings/thorchain_swap.json` — 18 events, 3/3 verified citations (`0` bad), verifies ETH → BTC cross-chain swap on Midgard + Mempool.space.
 
 ## Reference cases (built-in 1-click presets via `GET /api/presets`)
 

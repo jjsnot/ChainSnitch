@@ -16,8 +16,9 @@ from fastapi.responses import StreamingResponse
 
 from backend.config import Settings, get_settings
 from backend.forensics.cache import CachedHttpClient
-from backend.forensics.evidence import evm_tx_hash
+from backend.forensics.evidence import evm_address, evm_tx_hash
 from backend.forensics.labels import AttributionStore
+from backend.forensics.osint import OsintClient
 from backend.forensics.routescan import RoutescanClient
 from backend.forensics.swaps import ThorchainClient
 from backend.harness.agent import run_case_loop
@@ -113,6 +114,7 @@ class CaseManager:
             settings.mempool_base_url,
         )
         self.labels = labels if labels is not None else AttributionStore.from_file(settings.labels_path)
+        self.osint = OsintClient(settings)
         self.session_factory = session_factory
 
         self.cases: dict[str, CaseStore] = {}
@@ -128,10 +130,14 @@ class CaseManager:
             await self.http.aclose()
 
     def create_case(self, req: CreateCase) -> CaseStore:
-        tx_hash_norm = evm_tx_hash(req.tx_hash)
+        tx_hash_norm = evm_tx_hash(req.tx_hash) if req.tx_hash else None
+        addr_norm = evm_address(req.address) if req.address else None
+        if not tx_hash_norm and not addr_norm:
+            raise ValueError("Provide either tx_hash or address")
         case_id = f"case-{uuid.uuid4().hex[:10]}"
+        seed_label = f"transaction {tx_hash_norm}" if tx_hash_norm else f"address {addr_norm}"
         goal = (req.goal or "").strip() or (
-            f"Follow the funds from transaction {tx_hash_norm} on chain {req.chain} "
+            f"Follow the funds from {seed_label} on chain {req.chain} "
             "and report observed facts, hypotheses and open questions."
         )
         jsonl_path = self.settings.cases_dir / f"{case_id}.jsonl"
@@ -139,6 +145,7 @@ class CaseManager:
             case_id=case_id,
             chain=req.chain,
             seed_tx=tx_hash_norm,
+            seed_address=addr_norm,
             goal=goal,
             model=self.settings.grok_model,
             mode="live",
@@ -153,6 +160,7 @@ class CaseManager:
                 self.routescan,
                 self.thorchain,
                 self.labels,
+                osint=self.osint,
                 session_factory=self.session_factory,
             ),
             name=f"case-{case_id}",
@@ -271,7 +279,12 @@ def create_app(
     @app.post("/api/cases", response_model=CaseCreated, status_code=201)
     async def create_case(body: CreateCase) -> CaseCreated:
         try:
-            evm_tx_hash(body.tx_hash)
+            if not body.tx_hash and not body.address:
+                raise ValueError("Provide either tx_hash or address")
+            if body.tx_hash:
+                evm_tx_hash(body.tx_hash)
+            if body.address:
+                evm_address(body.address)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         store = case_manager.create_case(body)

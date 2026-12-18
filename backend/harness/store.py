@@ -47,17 +47,21 @@ class CaseStore:
         self,
         case_id: str,
         chain: EvmChainId,
-        seed_tx: str,
-        goal: str,
-        model: str,
+        seed_tx: str | None = None,
+        goal: str = "",
+        model: str = "",
         *,
+        seed_address: str | None = None,
         mode: str = "live",
         labels: AttributionStore,
         jsonl_path: Path | None = None,
     ):
+        if not seed_tx and not seed_address:
+            raise ValueError("CaseStore requires seed_tx or seed_address")
         self.case_id = case_id
         self.chain: EvmChainId = chain
         self.seed_tx = seed_tx
+        self.seed_address = seed_address
         self.goal = goal
         self.model = model
         self.mode = mode
@@ -132,7 +136,7 @@ class CaseStore:
             return self.evidences[existing_id], False
 
         ev_id = self._next_ev_id()
-        title_prefix = "[internal] " if t.internal_row is not None else ""
+        title_prefix = "[ERC-20] " if t.is_erc20 else ("[internal] " if t.internal_row is not None else "")
         title = f"{title_prefix}{t.amount_display} {short_address(t.sender)} → {short_address(t.recipient)}"
         summary: dict[str, str | int | float | bool | None] = {
             "tx_hash": t.tx_hash,
@@ -149,6 +153,9 @@ class CaseStore:
                 None if enriched.opening_balance_wei is None else str(enriched.opening_balance_wei)
             ),
         }
+        if t.is_erc20:
+            summary["token_contract"] = t.token_contract
+            summary["token_decimals"] = t.token_decimals
         ev = Evidence(
             ev_id=ev_id,
             kind="transfer",
@@ -522,6 +529,7 @@ class CaseStore:
             case_id=self.case_id,
             chain=self.chain,
             seed_tx=self.seed_tx,
+            seed_address=self.seed_address,
             goal=self.goal,
             model=self.model,
             mode=self.mode,  # type: ignore[arg-type]
@@ -542,6 +550,7 @@ class CaseStore:
             case_id=self.case_id,
             chain=self.chain,
             seed_tx=self.seed_tx,
+            seed_address=self.seed_address,
             goal=self.goal,
             status=self.status,
             nodes_count=len(self.nodes),
@@ -560,10 +569,12 @@ class CaseStore:
         if first.type != "case_started":
             raise ValueError(f"Case log {path} does not start with case_started")
         d = first.data
+        seed = d.get("seed") or {}
         store = cls(
             case_id=first.case_id,
             chain=d["chain"],
-            seed_tx=d["seed"]["tx_hash"],
+            seed_tx=seed.get("tx_hash"),
+            seed_address=seed.get("address"),
             goal=d["goal"],
             model=d["model"],
             mode=d.get("mode", "live"),

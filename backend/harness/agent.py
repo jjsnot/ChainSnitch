@@ -8,6 +8,7 @@ from typing import Callable
 
 from backend.config import Settings
 from backend.forensics.labels import AttributionStore
+from backend.forensics.osint import OsintClient
 from backend.forensics.routescan import RoutescanClient
 from backend.forensics.swaps import ThorchainClient
 from backend.harness.grok_client import ModelSession, create_model_session
@@ -58,11 +59,13 @@ async def run_case_loop(
     thorchain: ThorchainClient,
     labels: AttributionStore,
     *,
+    osint: OsintClient | None = None,
     session_factory: Callable[[Settings, str], ModelSession] | None = None,
 ) -> None:
     """Execute one full ChainSnitch investigation from seed ingest to cited report."""
-    executor = ToolExecutor(store, routescan, thorchain, labels)
-    trace = _optional_langfuse_trace(settings, store.case_id, store.seed_tx)
+    executor = ToolExecutor(store, routescan, thorchain, labels, osint=osint)
+    seed_ref = store.seed_tx or store.seed_address or ""
+    trace = _optional_langfuse_trace(settings, store.case_id, seed_ref)
     session: ModelSession | None = None
     total_tokens = 0
     total_cost_usd = 0.0
@@ -70,11 +73,16 @@ async def run_case_loop(
     steps_completed = 0
 
     try:
+        seed_payload = (
+            {"tx_hash": store.seed_tx}
+            if store.seed_tx
+            else {"address": store.seed_address}
+        )
         store.emit(
             "case_started",
             {
                 "chain": store.chain,
-                "seed": {"tx_hash": store.seed_tx},
+                "seed": seed_payload,
                 "goal": store.goal,
                 "model": store.model,
                 "mode": store.mode,
@@ -82,18 +90,34 @@ async def run_case_loop(
         )
 
         # Step 0: Seed ingest before Grok's first turn so verified evidence appears immediately.
-        seed_outcome = await executor.execute(
-            step=0,
-            call_id="seed_inspect",
-            tool_name="inspect_tx",
-            raw_args={"chain": store.chain, "tx_hash": store.seed_tx},
-        )
+        if store.seed_tx:
+            seed_outcome = await executor.execute(
+                step=0,
+                call_id="seed_inspect",
+                tool_name="inspect_tx",
+                raw_args={"chain": store.chain, "tx_hash": store.seed_tx},
+            )
+            seed_desc = f"Seed transaction already inspected (chain {store.chain}, tx_hash {store.seed_tx})"
+        else:
+            seed_outcome = await executor.execute(
+                step=0,
+                call_id="seed_explore",
+                tool_name="explore_address",
+                raw_args={
+                    "chain": store.chain,
+                    "address": store.seed_address,
+                    "direction": "both",
+                    "limit": 10,
+                },
+            )
+            seed_desc = f"Seed address already explored (chain {store.chain}, address {store.seed_address})"
+
         if not seed_outcome.ok:
             store.status = "error"
             store.emit(
                 "error",
                 {
-                    "message": f"Seed transaction ingest failed: {seed_outcome.error}",
+                    "message": f"Seed ingest failed: {seed_outcome.error}",
                     "recoverable": False,
                 },
             )
@@ -108,7 +132,7 @@ async def run_case_loop(
 
         opening_prompt = (
             f"Goal: {store.goal}\n"
-            f"Seed transaction already inspected (chain {store.chain}, tx_hash {store.seed_tx}):\n"
+            f"{seed_desc}:\n"
             f"{seed_outcome.to_model_json()}\n\n"
             "Start by drawing what the seed evidence shows with update_graph, then continue investigating."
         )
@@ -119,6 +143,26 @@ async def run_case_loop(
 
         for step in range(1, settings.max_steps + 1):
             if store.stop_requested:
+                stopped = True
+                break
+            if store.elapsed_ms >= int(settings.case_timeout_seconds * 1000):
+                store.emit(
+                    "error",
+                    {
+                        "message": f"Case timeout ({settings.case_timeout_seconds:.0f}s) reached; finalizing report.",
+                        "recoverable": True,
+                    },
+                )
+                stopped = True
+                break
+            if settings.max_tokens > 0 and total_tokens >= settings.max_tokens:
+                store.emit(
+                    "error",
+                    {
+                        "message": f"Token budget ({settings.max_tokens}) reached; finalizing report.",
+                        "recoverable": True,
+                    },
+                )
                 stopped = True
                 break
 

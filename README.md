@@ -4,7 +4,7 @@
 
 Built for Grok Build Hackathon Vienna, December 2026.
 
-> **Status · V1 Backend Ready:** complete Python/FastAPI backend, hybrid `xai-sdk` agent loop, real OFAC/Etherscan attribution store, verified offline & live forensic tests, and the shared frontend event contract in [`contract/`](contract/).
+> **Status · V1.3 Production-Ready Backend:** complete Python 3.12 / FastAPI backend, official `xai-sdk` (`grok-4.7`) hybrid agent loop with native `x_search` / `web_search` / `code_execution` + sponsor Olostep OSINT, 1,277+ real OFAC / Etherscan / GraphSense TagPack YAML labels, ERC-20 & wallet-address seeding, 3 live-verified Grok 4.7 recordings in [`recordings/`](recordings/), 48 passing tests, and the `tsc --strict` frontend contract in [`contract/`](contract/).
 
 ## What you see
 
@@ -74,9 +74,10 @@ cp .env.example .env           # set XAI_API_KEY for live Grok runs
 | Path | Contents |
 |---|---|
 | [`contract/`](contract/) | Shared TypeScript types, integration guide and Ronin example stream (`tsc --strict` verified) |
-| [`backend/`](backend/) | FastAPI server, hybrid `xai-sdk` Grok agent loop, Routescan/Midgard/Mempool clients, attribution store, verifier and dossier export |
-| [`docs/backend.md`](docs/backend.md) | Complete backend specification, API & tool reference |
-| [`tests/`](tests/) & [`evals/`](evals/) | Unit, integration, E2E API tests and 37 SHA-256 pinned real blockchain captures |
+| [`backend/`](backend/) | FastAPI server, hybrid `xai-sdk` Grok agent loop, Routescan/Midgard/Mempool/Olostep clients, OFAC + GraphSense TagPack YAML attribution store, verifier and dossier export |
+| [`docs/backend.md`](docs/backend.md) | Complete backend specification, API, tool schemas & GraphSense TagPack reference |
+| [`recordings/`](recordings/) | 3 real live `grok-4.7` runs (`ronin`, `stars_arena`, `thorchain_swap`), zero hallucinated citations, served via `GET /api/replays` |
+| [`tests/`](tests/) & [`evals/`](evals/) | 48 unit, integration, E2E API tests and 37 SHA-256 pinned real blockchain captures |
 | [`docs/research/`](docs/research/) | Pre-build hackathon research playbook (architecture sketch superseded) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
 | [`agent.md`](agent.md) | Rules for coding agents working in this repo |
