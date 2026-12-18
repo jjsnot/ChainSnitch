@@ -82,7 +82,7 @@
     /* SVG Connector Layer */
     #connectors {
       position: absolute; top: 0; left: 0;
-      width: 3200px; height: 2500px;
+      width: 3200px; height: 3400px;
       pointer-events: none;
       overflow: visible;
     }
@@ -181,7 +181,7 @@
       line-height: 1.48;
       color: var(--muted);
       flex: 1;
-      overflow: hidden;
+      overflow-y: auto;
     }
     .node-body ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
     .node-body li {
@@ -219,13 +219,28 @@
     .tool-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 7px;
+      gap: 6px;
     }
     .tool-pill {
       border: 1px solid #eceff4;
       background: #fafbfc;
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 5px 8px;
+    }
+    .tool-pill.auto-stage {
+      border-color: #d1fae5;
+      background: #f0fdf4;
+    }
+    .tool-pill.llm-tool {
+      border-color: #e0e7ff;
+      background: #f5f7ff;
+    }
+    .tool-pill .t-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
     }
     .tool-pill .t-name {
       font-family: var(--mono);
@@ -234,10 +249,88 @@
       color: #065f46;
       margin-bottom: 2px;
     }
+    .tool-pill.llm-tool .t-name { color: #3730a3; }
+    .tool-tag {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tool-tag.auto { background: #d1fae5; color: #065f46; }
+    .tool-tag.llm { background: #e0e7ff; color: #3730a3; }
+    .tool-tag.sys { background: #f3e8ff; color: #6d28d9; }
     .tool-pill .t-desc {
       font-size: 11px;
       color: var(--muted);
       line-height: 1.35;
+    }
+
+    /* Pipeline Matrix & Timeline Helpers */
+    .pipe-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.2px;
+      line-height: 1.42;
+    }
+    .pipe-table th, .pipe-table td {
+      border-bottom: 1px solid #eceff4;
+      padding: 6px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .pipe-table th {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+      background: #fafbfc;
+    }
+    .pipe-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      height: 100%;
+    }
+    .pipe-col {
+      border: 1px solid #eceff4;
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: #fafbfc;
+    }
+    .pipe-col.auto-col { border-color: #bbf7d0; background: #f3fdf6; }
+    .pipe-col.llm-col { border-color: #c7d2fe; background: #f5f7ff; }
+    .pipe-col-title {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-bottom: 7px;
+      letter-spacing: 0.03em;
+    }
+    .pipe-col.auto-col .pipe-col-title { color: #047857; }
+    .pipe-col.llm-col .pipe-col-title { color: #4338ca; }
+    .tl-row {
+      display: grid;
+      grid-template-columns: 54px 128px 1fr;
+      gap: 8px;
+      padding: 5.5px 0;
+      border-bottom: 1px dashed #eceff4;
+      font-size: 11.2px;
+      line-height: 1.38;
+    }
+    .tl-row:last-child { border-bottom: 0; }
+    .tl-time {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: #b45309;
+    }
+    .tl-who {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ink);
     }
 
     /* Markdown Doc Cards on Board */
@@ -533,6 +626,7 @@
     <button class="nav-btn" data-frame="f_harness">03 Zero-Hallucination & Tools</button>
     <button class="nav-btn" data-frame="f_plan">04 6h Plan & Demo</button>
     <button class="nav-btn" data-frame="f_docs">05 Live .md Docs</button>
+    <button class="nav-btn" data-frame="f_pipeline">06 Pipeline Order</button>
     <div class="lang-toggle" title="Switch language & .md folder">
       <button class="lang-btn active" data-lang="ua">UA</button>
       <button class="lang-btn" data-lang="en">EN</button>
@@ -596,9 +690,10 @@
     const FRAMES = [
       { id: 'f_arch',    num: '01', ua: 'SYSTEM ARCHITECTURE · РОБОЧА ВЕРСІЯ', en: 'SYSTEM ARCHITECTURE · WINNING VERSION', x: 60,   y: 60,   w: 1520, h: 780 },
       { id: 'f_flow',    num: '02', ua: 'ВІД ЛИЦЯ ЮЗЕРА ↔ ПІД КАПОТОМ',        en: 'USER EXPERIENCE ↔ UNDER THE HOOD',      x: 60,   y: 920,  w: 1520, h: 520 },
-      { id: 'f_harness', num: '03', ua: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', en: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', x: 1680, y: 60,   w: 1120, h: 780 },
+      { id: 'f_harness', num: '03', ua: 'ZERO-HALLUCINATION HARNESS · 6 AUTO + 5 LLM TOOLS', en: 'ZERO-HALLUCINATION HARNESS · 6 AUTO + 5 LLM TOOLS', x: 1680, y: 60,   w: 1120, h: 780 },
       { id: 'f_plan',    num: '04', ua: '6-ГОДИННИЙ ПЛАН & ВАРІАНТИ ДЕМО',     en: '6-HOUR BUILD PLAN & DEMO VARIANTS',     x: 1680, y: 920,  w: 1120, h: 520 },
-      { id: 'f_docs',    num: '05', ua: 'ЖИВІ MARKDOWN-ФАЙЛИ З РЕПО (DOCS/)',  en: 'LIVE MARKDOWN DOCS FROM REPO (DOCS/)',  x: 60,   y: 1520, w: 2740, h: 760 }
+      { id: 'f_docs',    num: '05', ua: 'ЖИВІ MARKDOWN-ФАЙЛИ З РЕПО (DOCS/)',  en: 'LIVE MARKDOWN DOCS FROM REPO (DOCS/)',  x: 60,   y: 1520, w: 2740, h: 760 },
+      { id: 'f_pipeline',num: '06', ua: 'ПОРЯДОК ПАЙПЛАЙНУ · КОД VS ІІ · МОДЕЛІ ТА АГЕНТИ', en: 'PIPELINE EXECUTION ORDER · CODE VS AI · MODELS & AGENTS', x: 60, y: 2360, w: 2740, h: 860 }
     ];
 
     /* ======================== NODES ======================== */
@@ -1092,26 +1187,28 @@
         }
       },
       {
-        id: 'n_tools10', x: 1720, y: 345, w: 540, h: 455, accent: 'engine', badge: '10 TOOLS',
-        title: { ua: '10 детермінованих форензик-тулів', en: '10 Deterministic Forensic Tools' },
+        id: 'n_tools10', x: 1720, y: 345, w: 540, h: 475, accent: 'engine', badge: '6 AUTO + 5 LLM',
+        title: { ua: '10 модулів: 6 Авто-код (0 LLM) + 5 LLM/UI тулів', en: '10 Modules: 6 Auto-Code (0 LLM) + 5 LLM/UI Tools' },
         customHtml: () => {
           const items = [
-            ['1. fetch_transfers', 'ETH/ARB/BASE + AVAX (Routescan) + BTC'],
-            ['2. unpack_defi_semantics', 'AMLGuard DSU: Swap / Bridge / Mixer'],
-            ['3. resolve_crosschain_hop', 'THORChain Midgard / Wormhole / LayerZero'],
-            ['4. propagate_taint', 'FIFO / Haircut math + Peeling Chains'],
-            ['5. cluster_wallets', 'Gas-funder link + CEX deposit + UTXO CIOH'],
-            ['6. score_mixer_exits', 'Tornado Δt + Gas Price + Relayer + FIFO'],
-            ['7. lookup_attribution', 'SQLite: GraphSense TagPacks + OFAC (<1ms)'],
-            ['8. osint_investigate', 'Olostep / Apify: X, Chainabuse, ENS, GitHub'],
-            ['9. prune_or_tag_node', 'Auto-halt on CEX / DEX liquidity sinks'],
-            ['10. compile_case_dossier', 'Dossier + Freeze Request + Langfuse URL']
+            ['lookup_attribution', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'SQLite TagPacks + OFAC (<1ms) на кожну адресу'],
+            ['unpack_defi_semantics', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'AMLGuard DSU: Swap / Bridge / Mixer авто'],
+            ['resolve_crosschain_hop', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'Midgard / AVAX Atomic & ICM / WH / LZ / BTC.b'],
+            ['propagate_taint', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'FIFO / Haircut math + Peeling Chains авто'],
+            ['cluster_wallets', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'Gas-funder + AVAX ecrecover C↔X↔P + CIOH'],
+            ['auto_sink_pruning', 'AUTO · 0 LLM', 'auto', 'auto-stage', 'Авто-стоп на CEX / DEX sinks + мінт EV-ID'],
+            ['explore_node', 'LLM / UI', 'llm', 'llm-tool', 'Grok Fast / Deep-Dive: розгортає гілку + Auto'],
+            ['inspect_complex_tx', 'REASONING', 'llm', 'llm-tool', 'Grok Reasoning: лише UNKNOWN_CONTRACT / DeFi'],
+            ['score_mixer_exits', 'AUTO + REASON', 'llm', 'llm-tool', 'Python Δt+Gas+FIFO → Grok оцінює false positives'],
+            ['osint_investigate', 'LLM / UI · DLP', 'llm', 'llm-tool', 'Olostep/Apify (вибірково, UNTRUSTED_DATA)'],
+            ['update_investigation', 'LLM ONLY', 'llm', 'llm-tool', 'record_hypothesis [EV-XX] / manual prune / finish'],
+            ['compile_case_dossier', 'AUTO FINAL', 'sys', '', 'Verifier + PDF/MD + CEX Freeze (HITL) + Langfuse']
           ];
-          return `<div class="tool-grid">${items.map(([n,d]) => `<div class="tool-pill"><div class="t-name">${n}</div><div class="t-desc">${d}</div></div>`).join('')}</div>`;
+          return `<div class="tool-grid">${items.map(([n,tag,tc,cls,d]) => `<div class="tool-pill ${cls}"><div class="t-head"><span class="t-name">${n}</span><span class="tool-tag ${tc}">${tag}</span></div><div class="t-desc">${d}</div></div>`).join('')}</div>`;
         }
       },
       {
-        id: 'n_schema', x: 2295, y: 345, w: 465, h: 455, accent: 'harness', badge: 'JSON CONTRACT',
+        id: 'n_schema', x: 2295, y: 345, w: 465, h: 475, accent: 'harness', badge: 'JSON CONTRACT',
         title: { ua: 'EvidenceGraph + SSE Contract', en: 'EvidenceGraph + SSE Contract' },
         customHtml: () => `<pre>{
   "case_id": "cs_98f2a1",
@@ -1182,6 +1279,225 @@
             '<strong>Variant C · Judge Live Challenge (Team1 / CCV):</strong> 60s Hero Case + 60s "give us any ETH or Avalanche C-Chain address right now — let’s trace it live."'
           ]
         }
+      },
+
+      // --- FRAME 6: PIPELINE EXECUTION ORDER · MODELS · AGENTS ---
+      {
+        id: 'p0', x: 100, y: 2430, w: 405, h: 235, accent: 'engine', badge: 'STEP 0 · 0–0.5s',
+        title: { ua: '0. Intake & Semantic Triage', en: '0. Intake & Semantic Triage' },
+        bullets: {
+          ua: [
+            '<strong>Python Regex/Checksum:</strong> парсить <code>tx_hash</code>, <code>0x...</code>, <code>X-avax1...</code>, <code>bc1...</code> → хендлы <code>ADDR_i / TX_i</code>',
+            '<strong>0 LLM</strong> для голого tx hash або Hero Case',
+            '<strong>Grok Fast</strong> (1 виклик) — ТІЛЬКИ якщо вільний текст (ролі, цілі, taint mode)',
+            'Створює кейс у SQLite WAL + корінь у <strong>Langfuse</strong>'
+          ],
+          en: [
+            '<strong>Python Regex/Checksum:</strong> extracts <code>tx_hash</code>, <code>0x...</code>, <code>X-avax1...</code>, <code>bc1...</code> → <code>ADDR_i / TX_i</code>',
+            '<strong>0 LLM</strong> for raw tx hash or 1-click Hero Case',
+            '<strong>Grok Fast</strong> (1 call) — ONLY for free-text brief (roles, goals, taint mode)',
+            'Creates SQLite WAL case + root <strong>Langfuse</strong> trace'
+          ]
+        },
+        details: {
+          stack: 'backend/forensics/intake_parser.py + Grok Fast (Structured Output, optional)',
+          role: 'Prevents hex typos by keeping raw address/hash extraction 100% deterministic before any LLM sees the prompt.',
+          contract: 'Returns IntakeHandles(chain, seed_tx, addresses[], mode="autonomous|copilot", taint="fifo|haircut")'
+        }
+      },
+      {
+        id: 'p1', x: 551, y: 2430, w: 405, h: 235, accent: 'engine', badge: 'STEP 1 · 0.5–4s · 0 LLM',
+        title: { ua: '1. Deterministic Auto-Pipeline', en: '1. Deterministic Auto-Pipeline' },
+        bullets: {
+          ua: [
+            '<code>fetch_transfers</code> (+ <code>api_cache</code>): ETH V2, <strong>AVAX Routescan/AvaCloud</strong>, BTC Mempool',
+            'Авто: <code>lookup_attribution</code> (&lt;1ms) + <code>unpack_defi_semantics</code> (DSU)',
+            'Авто-мосты: <strong>THORChain</strong>, <strong>AVAX Atomic/ICM/BTC.b</strong>, WH, LZ',
+            'Авто: <code>taint</code> + <code>gas-funder</code> + <strong>AVAX C↔X↔P</strong> + Auto-Sink → мінт <code>EV-01..N</code> → <strong>SSE</strong>'
+          ],
+          en: [
+            '<code>fetch_transfers</code> (+ <code>api_cache</code>): ETH V2, <strong>AVAX Routescan/AvaCloud</strong>, BTC Mempool',
+            'Auto: <code>lookup_attribution</code> (&lt;1ms) + <code>unpack_defi_semantics</code> (DSU)',
+            'Auto-bridges: <strong>THORChain</strong>, <strong>AVAX Atomic/ICM/BTC.b</strong>, WH, LZ',
+            'Auto: <code>taint</code> + <code>gas-funder</code> + <strong>AVAX C↔X↔P</strong> + Auto-Sink → mint <code>EV-01..N</code> → <strong>SSE</strong>'
+          ]
+        },
+        details: {
+          stack: 'Python asyncio Auto-Pipeline (0 LLM calls, actor_id="auto_pipeline")',
+          role: 'Resolves 70% of linear hops, bridges, labels, and obvious CEX cashouts in 2–4 seconds for $0 before waking the LLM. If active_frontier is empty, jumps straight to Step 3!',
+          contract: 'Emits SSE graph_patch + step_log; hands off ONLY unresolved forks, mixers, unknown contracts, or unindexed bridges.'
+        }
+      },
+      {
+        id: 'p2', x: 1002, y: 2430, w: 405, h: 235, accent: 'harness', badge: 'STEP 2 · 4–35s · GROK',
+        title: { ua: '2. Agentic Loop (Frontier)', en: '2. Agentic Loop (Frontier)' },
+        bullets: {
+          ua: [
+            '<strong>2A:</strong> перевірка <code>POST /steer</code> (клік людини — #1 пріоритет)',
+            '<strong>2B:</strong> <code>&lt;2k tok</code> state + static prompt/tools (<strong>KV-Cache</strong>)',
+            '<strong>2C:</strong> <strong>Grok Fast</strong> (развилки) / <strong>Grok Reasoning</strong> (міксер, unknown DeFi)',
+            '<strong>2D–E:</strong> Policy+DLP → Exec+Auto-Pipeline → SSE + Langfuse; Settlement Masking (<code>max_steps=12</code>)'
+          ],
+          en: [
+            '<strong>2A:</strong> poll <code>POST /steer</code> (human spatial click = #1 priority)',
+            '<strong>2B:</strong> <code>&lt;2k tok</code> compact state + static prefix (<strong>KV-Cache</strong>)',
+            '<strong>2C:</strong> <strong>Grok Fast</strong> (forks) / <strong>Grok Reasoning</strong> (mixer, unknown DeFi)',
+            '<strong>2D–E:</strong> Policy+DLP → Exec+Auto-Pipeline → SSE + Langfuse; Settlement Masking (<code>max_steps=12</code>)'
+          ]
+        },
+        details: {
+          stack: 'backend/harness/agent_loop.py (transparent ~120-line loop, loop_detector, Settlement Masking)',
+          role: 'Runs ONLY on uncertain decision points. Masks probing tools during the last 2 steps instead of removing them so KV-cache stays warm.',
+          contract: '5 LLM tools: explore_node | inspect_complex_tx | score_mixer_exits | osint_investigate | update_investigation'
+        }
+      },
+      {
+        id: 'p3', x: 1453, y: 2430, w: 405, h: 235, accent: 'engine', badge: 'STEP 3 · 0.1s · 0 LLM',
+        title: { ua: '3. Pre-Eval Deterministic Gate', en: '3. Pre-Eval Deterministic Gate' },
+        bullets: {
+          ua: [
+            '<strong>Чистий Python</strong> — запускається ДО Skeptic LLM',
+            '100% перевірка всіх <code>EV-ID</code> у SQLite + закон збереження taint (±3%)',
+            'Перевірка, що всі відомі мости (AVAX/THOR/LZ/WH) розкриті',
+            'Перевірка <code>gas-funder</code> — при збої код допроганяє сам без LLM'
+          ],
+          en: [
+            '<strong>Pure Python</strong> — runs BEFORE Skeptic LLM',
+            '100% check of all <code>EV-IDs</code> in SQLite + taint mass conservation (±3%)',
+            'Verifies no supported bridge (AVAX/THOR/LZ/WH) remained unresolved',
+            'Verifies <code>gas-funder</code> ran — retries gaps in code with 0 LLM cost'
+          ]
+        },
+        details: {
+          stack: 'backend/harness/verifier.py (pre_eval_check)',
+          role: 'Never burns Reasoning LLM tokens to discover a missing hash, broken sum, or retriable bridge timeout.',
+          contract: 'Returns PreEvalReport(passed: bool, auto_fixed: [], blocking_gaps: [])'
+        }
+      },
+      {
+        id: 'p4', x: 1904, y: 2430, w: 405, h: 235, accent: 'audit', badge: 'STEP 4 · 3s · REASONING',
+        title: { ua: '4. Skeptic Semantic Audit', en: '4. Skeptic Semantic Audit' },
+        bullets: {
+          ua: [
+            '<strong>Grok Reasoning</strong> у чистому контексті (<code>actor_id="skeptic"</code>)',
+            'Аудитує <strong>тільки семантику</strong> (математика вже доведена в Step 3)',
+            'Ловить false positives (Tornado Cash, OSINT), завищений <code>confidence</code>, prompt injection',
+            'Вердикт: <code>APPROVE</code> або <code>REOPEN_FRONTIER</code> (макс. 1 раунд)'
+          ],
+          en: [
+            '<strong>Grok Reasoning</strong> in clean isolated context (<code>actor_id="skeptic"</code>)',
+            'Audits <strong>semantics only</strong> (math/hashes already proved in Step 3)',
+            'Catches mixer/OSINT false positives, inflated <code>confidence</code>, prompt injection',
+            'Verdict: <code>APPROVE</code> or <code>REOPEN_FRONTIER</code> (max 1 extra loop)'
+          ]
+        },
+        details: {
+          stack: 'Generator + Skeptical Evaluator pattern (optional 1-pass in 6h v1, mandatory in v2)',
+          role: 'Adversarially checks inferred links and complex DeFi interpretations before compiling legal/CEX documents.',
+          contract: 'Returns SkepticVerdict(verdict="APPROVE|REOPEN_FRONTIER", issues=[...])'
+        }
+      },
+      {
+        id: 'p5', x: 2355, y: 2430, w: 405, h: 235, accent: 'audit', badge: 'STEP 5 · 4s · VERIFIED',
+        title: { ua: '5. Synthesis + Citation Verifier', en: '5. Synthesis + Citation Verifier' },
+        bullets: {
+          ua: [
+            '<strong>Grok Reasoning</strong> пише Executive Summary строго по <code>[EV-XX]</code>',
+            '<strong>Citation Verifier (Python):</strong> валідує всі ID і гідрує точні хеші/суми/лінки',
+            'Python рендерить таблицю потоків + <code>CEX Freeze Request</code> (<strong>HITL</strong>)',
+            'Прикріплює <strong>Langfuse Audit Trail</strong> → PDF / MD / JSON'
+          ],
+          en: [
+            '<strong>Grok Reasoning</strong> writes Executive Summary citing <code>[EV-XX]</code> only',
+            '<strong>Citation Verifier (Python):</strong> asserts IDs & hydrates exact hashes/amounts/links',
+            'Python renders Flow Table + <code>CEX Freeze Request</code> (<strong>HITL gate</strong>)',
+            'Attaches <strong>Langfuse Audit Trail</strong> → PDF / MD / JSON'
+          ]
+        },
+        details: {
+          stack: 'Grok Reasoning + backend/harness/verifier.py + backend/dossier/generator.py',
+          role: 'Guarantees 0 hallucinated hashes/amounts by separating prose drafting ([EV-XX]) from deterministic DB hydration.',
+          contract: 'Emits SSE dossier_ready; external Freeze Request / webhook dispatch requires explicit human HITL approval.'
+        }
+      },
+
+      // Row 2 of Frame 6: Models & Agents | Code vs LLM Split | Hero Case 0->42s
+      {
+        id: 'p_models', x: 100, y: 2720, w: 855, h: 465, accent: 'harness', badge: 'MODELS & AGENTS · v1 → v2',
+        title: { ua: 'Яка модель ІІ коли працює + Агенти (v1 Хакатон vs v2 Swarm)', en: 'Which AI Model Runs When + Agents (v1 Hackathon vs v2 Swarm)' },
+        customHtml: () => {
+          const isUa = lang === 'ua';
+          return `<table class="pipe-table">
+            <thead><tr><th>${isUa ? 'Роль / Шар' : 'Role / Layer'}</th><th>${isUa ? 'Движок / Модель' : 'Engine / Model'}</th><th>${isUa ? 'Коли викликається і що робить' : 'When Invoked & Responsibility'}</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Deterministic Engine</strong></td><td><code>Python 3.12</code><br/>(0 LLM · $0)</td><td>${isUa ? 'Step 1, всередині кожного <code>explore_node</code>, Step 3, Citation Verifier. Єдиний пише в <code>EvidenceGraph</code> та мінтить <code>EV-ID</code>.' : 'Step 1, inside every <code>explore_node</code>, Step 3, Citation Verifier. Sole writer to <code>EvidenceGraph</code> and <code>EV-ID</code> minter.'}</td></tr>
+              <tr><td><strong>Fast Router &amp; Triage</strong></td><td><code>Grok Fast</code><br/>(&lt;1s · LLMProvider)</td><td>${isUa ? 'Step 0 (лише вільний текст) + Step 2C (звичайні развилки <code>fan-out ≥ 2</code>, вибір гілки за taint, вирішує чи потрібен OSINT).' : 'Step 0 (free text only) + Step 2C (standard forks <code>fan-out ≥ 2</code>, branch ranking by taint, OSINT gating).'}</td></tr>
+              <tr><td><strong>Deep Investigator</strong></td><td><code>Grok Reasoning</code><br/>(LLMProvider)</td><td>${isUa ? 'Step 2C ескалація (міксери Tornado, <code>UNKNOWN_CONTRACT</code>, дрейнери, instant-обмінники) + Step 5 (синтез досьє по <code>[EV-XX]</code>).' : 'Step 2C escalation (Tornado mixers, <code>UNKNOWN_CONTRACT</code>, drainers, instant swaps) + Step 5 (dossier synthesis via <code>[EV-XX]</code>).'}</td></tr>
+              <tr><td><strong>Skeptic Evaluator</strong></td><td><code>Grok Reasoning</code><br/>(clean ctx)</td><td>${isUa ? 'Step 4 (після Pre-Eval Gate). Чистий контекст без історії чату: перевіряє false positives, <code>confidence</code> і prompt injection.' : 'Step 4 (post Pre-Eval Gate). Clean context without chat bias: audits false positives, <code>confidence</code>, and prompt injection.'}</td></tr>
+              <tr><td><strong>v1 (6h Hackathon)</strong></td><td><code>lead_agent</code><br/>(+ 1-pass skeptic)</td><td>${isUa ? '1 головний цикл (Fast + Reasoning роутинг) поверх спільного SQLite <code>EvidenceGraph</code> з полем <code>actor_id</code>.' : '1 lead loop (Fast + Reasoning routing) over shared SQLite <code>EvidenceGraph</code> tagged with <code>actor_id</code>.'}</td></tr>
+              <tr><td><strong>v2 (Swarm + MCP)</strong></td><td><code>Coordinator</code><br/>+ 4 sub-agents</td><td>${isUa ? 'Паралельні <code>tracer_eth/avax/btc</code>, <code>bridge_mixer</code>, <code>osint</code> (ізольований), <code>skeptic</code> + <code>ExternalAgentBrain</code> (MCP для Claude Code/Codex).' : 'Parallel <code>tracer_eth/avax/btc</code>, <code>bridge_mixer</code>, <code>osint</code> (isolated), <code>skeptic</code> + <code>ExternalAgentBrain</code> (MCP for Claude Code/Codex).'}</td></tr>
+            </tbody>
+          </table>`;
+        }
+      },
+      {
+        id: 'p_split', x: 995, y: 2720, w: 870, h: 465, accent: 'engine', badge: 'ANTI-OVERAGENTING SPLIT',
+        title: { ua: 'Жорстка межа: 6 Авто-стадій Коду vs 5 Тулів для ІІ / Юзера', en: 'Strict Boundary: 6 Auto-Code Stages vs 5 LLM / User Tools' },
+        customHtml: () => {
+          const isUa = lang === 'ua';
+          return `<div class="pipe-split">
+            <div class="pipe-col auto-col">
+              <div class="pipe-col-title">${isUa ? '⚡ АВТОМАТИЧНО В PYTHON (0 LLM — ЗАВЖДИ)' : '⚡ AUTOMATIC IN PYTHON (0 LLM — ALWAYS)'}</div>
+              <ul>
+                <li><code>lookup_attribution</code> — TagPacks + OFAC (&lt;1ms) на кожну нову адресу</li>
+                <li><code>unpack_defi_semantics</code> — DSU згортання DEX / Bridge / Mixer</li>
+                <li><code>resolve_crosschain_hop</code> — авто при <code>BRIDGE_DEPOSIT</code>: <strong>THORChain</strong>, <strong>AVAX Atomic/ICM/BTC.b</strong>, WH, LZ</li>
+                <li><code>propagate_taint</code> — FIFO/Haircut + Peeling Chain після кожного пачу</li>
+                <li><code>cluster_wallets</code> — 1-й gas-funder + <strong>AVAX ecrecover C↔X↔P</strong> + BTC CIOH</li>
+                <li><code>auto_sink_pruning</code> — стоп на CEX / DEX (&gt;5k tx) + авто-фіксація <code>observed</code> cashout</li>
+                <li><strong>Pre-Eval + Citation Verifier</strong> — 100% перевірка хешів, сум і мостів</li>
+              </ul>
+            </div>
+            <div class="pipe-col llm-col">
+              <div class="pipe-col-title">${isUa ? '🧠 ТУЛИ ДЛЯ GROK / SPATIAL STEERING (СЕМАНТИКА)' : '🧠 TOOLS FOR GROK / SPATIAL STEERING (SEMANTIC)'}</div>
+              <ul>
+                <li><code>explore_node(id, dir)</code> — <strong>Grok Fast / UI Deep-Dive</strong> обирає гілку развилки (всередині крутиться весь Auto-Pipeline!)</li>
+                <li><code>inspect_complex_tx(hash)</code> — <strong>Grok Reasoning</strong> лише на <code>UNKNOWN_CONTRACT</code> / експлойт / дрейнер</li>
+                <li><code>score_mixer_exits(ev_id)</code> — Python рахує Δt+Gas+FIFO → <strong>Grok Reasoning</strong> оцінює правдоподібність</li>
+                <li><code>osint_investigate(addr)</code> — <strong>Grok / UI Run OSINT</strong> (Olostep/Apify, DLP-фільтр, <code>UNTRUSTED_DATA</code>)</li>
+                <li><code>update_investigation</code> — запис <code>hypothesis [EV-XX]</code>, ручний <code>prune</code> або <code>finish</code></li>
+                <li><em><code>compile_case_dossier</code></em> — авто-фінал / кнопка UI (не вгадайка для LLM)</li>
+              </ul>
+            </div>
+          </div>`;
+        }
+      },
+      {
+        id: 'p_timeline', x: 1905, y: 2720, w: 855, h: 465, accent: 'chain', badge: 'HERO CASE · 0s → 42s',
+        title: { ua: 'Посекундний прогін: ETH → THORChain → Avalanche → Tornado → Binance', en: 'Second-by-Second Run: ETH → THORChain → Avalanche → Tornado → Binance' },
+        customHtml: () => {
+          const isUa = lang === 'ua';
+          const rows = isUa ? [
+            ['0–1s', 'Python Regex', 'Парсить <code>tx_hash</code> (ETH), створює кейс у SQLite, відкриває Langfuse → Seed Node (SSE).'],
+            ['1–4s', 'Auto-Pipeline (0 LLM)', 'ETH V2 → TagPacks → DSU (Uniswap→THORChain) → <strong>авто-мост на AVAX C-Chain</strong> → Routescan/AvaCloud → <code>EV-01..06</code> наживо!'],
+            ['4–6s', 'Grok Fast (&lt;1s)', 'На AVAX развилка (60% → <code>0x4b0...</code>, 40% → міксер). Викликає <code>explore_node</code> + ескалює міксер.'],
+            ['6–11s', 'Auto-Pipeline', 'Гілка 60% за 2 хопи доходить до <strong>Binance Deposit</strong> (TagPack) → Auto-Sink STOP (<code>EV-09</code>).'],
+            ['11–18s', 'Scorer → Grok Reason', '<code>score_mixer_exits</code> (Δt 14m + Gas + FIFO → 90%) → Grok фіксує пунктирну гіпотезу <strong>84%</strong> (<code>EV-08, EV-10</code>).'],
+            ['18–30s', 'Human Click → OSINT', 'Клік <code>Run OSINT</code> → <code>/steer</code> перериває чергу → Olostep/Apify знаходить Chainabuse/X + ENS (<code>EV-11</code>).'],
+            ['30–36s', 'Pre-Eval → Skeptic', 'Python підтверджує 100% <code>EV-01..11</code> і taint; Skeptic перевіряє семантику → <code>APPROVE</code>.'],
+            ['36–42s', 'Grok + Verifier → PDF', 'Summary по <code>[EV-XX]</code> → Verifier гідрує хеші Snowtrace/Etherscan → PDF + <strong>CEX Freeze</strong> + Langfuse URL.']
+          ] : [
+            ['0–1s', 'Python Regex', 'Parses <code>tx_hash</code> (ETH), creates SQLite case, starts Langfuse trace → Seed Node (SSE).'],
+            ['1–4s', 'Auto-Pipeline (0 LLM)', 'ETH V2 → TagPacks → DSU (Uniswap→THORChain) → <strong>auto-bridge to AVAX C-Chain</strong> → Routescan/AvaCloud → live <code>EV-01..06</code>!'],
+            ['4–6s', 'Grok Fast (&lt;1s)', 'AVAX fork (60% → <code>0x4b0...</code>, 40% → mixer). Calls <code>explore_node</code> + escalates mixer node.'],
+            ['6–11s', 'Auto-Pipeline', '60% branch hits <strong>Binance Deposit</strong> (TagPack) in 2 hops → Auto-Sink STOP (<code>EV-09</code>).'],
+            ['11–18s', 'Scorer → Grok Reason', '<code>score_mixer_exits</code> (Δt 14m + Gas + FIFO → 90%) → Grok records dashed <strong>84%</strong> hypothesis (<code>EV-08, EV-10</code>).'],
+            ['18–30s', 'Human Click → OSINT', 'Click <code>Run OSINT</code> → <code>/steer</code> preempts queue → Olostep/Apify finds Chainabuse/X + ENS (<code>EV-11</code>).'],
+            ['30–36s', 'Pre-Eval → Skeptic', 'Python proves 100% <code>EV-01..11</code> & taint math; Skeptic audits semantics → <code>APPROVE</code>.'],
+            ['36–42s', 'Grok + Verifier → PDF', 'Summary via <code>[EV-XX]</code> → Verifier hydrates Snowtrace/Etherscan proofs → PDF + <strong>CEX Freeze</strong> + Langfuse URL.']
+          ];
+          return rows.map(([t,w,d]) => `<div class="tl-row"><span class="tl-time">${t}</span><span class="tl-who">${w}</span><span>${d}</span></div>`).join('');
+        }
       }
     ];
 
@@ -1218,25 +1534,40 @@
 
       // Frame 3 Zero-Hallucination pipeline
       { from: 'z1', to: 'z2', label: 'EV-IDs' },
-      { from: 'z2', to: 'z3', label: '[EV-XX]' }
+      { from: 'z2', to: 'z3', label: '[EV-XX]' },
+
+      // Frame 6 Pipeline Execution Order
+      { from: 'p0', to: 'p1', label: 'Handles' },
+      { from: 'p1', to: 'p2', label: 'Frontier' },
+      { from: 'p2', to: 'p3', label: 'Done / Settle' },
+      { from: 'p3', to: 'p4', label: 'Math OK' },
+      { from: 'p4', to: 'p5', label: 'APPROVE' },
+      { from: 'p2', to: 'p_models', label: 'Fast / Reason', dashed: true },
+      { from: 'p1', to: 'p_split',  label: '6 Auto + 5 LLM', dashed: true },
+      { from: 'p5', to: 'p_timeline', label: '42s Demo', dashed: true }
     ];
 
     /* ======================== MARKDOWN DOC CARDS ======================== */
     const DOC_CARDS = [
       {
-        id: 'doc_arch', x: 100, y: 1605, w: 850, h: 635,
+        id: 'doc_arch', x: 100, y: 1605, w: 645, h: 635,
         file: { ua: './product_architecture_and_demo.md', en: '../english/product_architecture_and_demo.md' },
         title: { ua: 'product_architecture_and_demo.md (UX + Архітектура)', en: 'product_architecture_and_demo.md (UX + Architecture)' }
       },
       {
-        id: 'doc_play', x: 990, y: 1605, w: 850, h: 635,
+        id: 'doc_play', x: 770, y: 1605, w: 645, h: 635,
         file: { ua: './chain_snitch_playbook.md', en: '../english/chain_snitch_playbook.md' },
         title: { ua: 'chain_snitch_playbook.md (Хакатон + План)', en: 'chain_snitch_playbook.md (Hackathon + Plan)' }
       },
       {
-        id: 'doc_test', x: 1880, y: 1605, w: 850, h: 635,
+        id: 'doc_test', x: 1440, y: 1605, w: 645, h: 635,
         file: { ua: './testing_and_evals.md', en: '../english/testing_and_evals.md' },
         title: { ua: 'testing_and_evals.md (Тести + Реальні кейси)', en: 'testing_and_evals.md (Tests + Real Cases)' }
+      },
+      {
+        id: 'doc_pipe', x: 2110, y: 1605, w: 645, h: 635,
+        file: { ua: './chainsnitch_pipeline_plan.md', en: './chainsnitch_pipeline_plan.md' },
+        title: { ua: 'chainsnitch_pipeline_plan.md (Порядок пайплайну)', en: 'chainsnitch_pipeline_plan.md (Pipeline Order Plan)' }
       }
     ];
     const docCache = {};
@@ -1666,7 +1997,7 @@
     }
 
     function fitAll() {
-      const box = { x: 40, y: 20, w: 2800, h: 2290 };
+      const box = { x: 40, y: 20, w: 2800, h: 3220 };
       const vw = window.innerWidth - 60;
       const vh = window.innerHeight - 120;
       scale = Math.min(vw / box.w, vh / box.h);
