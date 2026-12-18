@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>ChainSnitch — Set up your token</title>
+  <title>ChainSnitch — Crypto investigations with Grok</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@400;500&display=swap">
@@ -17,7 +17,7 @@
   <div class="vignette" aria-hidden="true"></div>
 
   <main class="stage">
-    <div class="panel">
+    <div class="panel" id="key">
       <h1 class="title">
         <span class="word" style="--i:1">Let’s</span>
         <span class="word" style="--i:2">set</span>
@@ -55,10 +55,21 @@
         </div>
       </form>
 
-      <a class="skip" href="/cases/ronin-demo?replay=ronin">Watch the Ronin demo →</a>
       <a class="skip" href="/cases" data-skip hidden>
         <span data-skip-text>This server already has a Grok key</span> · Skip <span aria-hidden="true">→</span>
       </a>
+      <a class="skip" href="#">← Back to demo</a>
+    </div>
+    <div class="panel welcome">
+      <h1 class="title">Chain<span>Snitch</span></h1>
+      <p class="lede">Watch Grok trace 500 ETH from the Ronin Bridge exploit.</p>
+      <div class="choices">
+        <a class="ok" href="/cases/ronin-demo?replay=ronin">
+          <span aria-hidden="true">▶</span> Watch demo
+        </a>
+        <small>Recorded investigation · No API key required</small>
+        <a class="use-key" href="#key">Use your own Grok key <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </main>
 

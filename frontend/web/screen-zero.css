@@ -1,4 +1,23 @@
-/* Screen zero only: the living "token" link. Builds on styles.css. */
+#key:not(:target), #key:target + .welcome { display: none; }
+
+.welcome .title { font-size: clamp(32px, 8vw, 64px); }
+.welcome .title span { color: var(--blue-hi); }
+.welcome .lede { max-width: 35ch; text-wrap: balance; }
+.choices { display: grid; width: min(100%, 340px); gap: 12px; }
+.choices a { text-decoration: none; }
+.choices .ok { min-width: 0; padding: 0 12px; }
+.choices small { color: var(--muted); font-size: 13px; }
+.use-key {
+  margin-top: 16px;
+  padding: 16px 8px;
+  border: 1px solid rgb(185 206 255 / 0.32);
+  border-radius: 16px;
+  background: rgb(16 19 29 / 0.8);
+  color: var(--ink);
+  font-weight: 500;
+}
+.use-key:hover, .use-key:focus-visible { border-color: var(--blue-hi); }
+.use-key span { margin-left: 6px; color: var(--blue-hi); }
 
 /* ---------- The living word ---------- */
 

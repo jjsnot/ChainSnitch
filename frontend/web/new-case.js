@@ -164,7 +164,7 @@ async function showGrokStatus() {
   const missing = backend ? !backend.grok_configured && !tabKey() : !tabKey();
   note.classList.toggle("is-warn", Boolean(backend) && missing);
   if (missing) {
-    note.innerHTML = `No Grok key yet. <a href="/">Set it up</a>`;
+    note.innerHTML = `No Grok key yet. <a href="/#key">Set it up</a>`;
   } else if (backend) {
     note.textContent = `Grok ready · ${backend.model}` + (tabKey() ? " · your key" : "");
   } else {
