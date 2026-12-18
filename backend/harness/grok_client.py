@@ -98,6 +98,8 @@ class XaiSdkSession:
         if enable_native:
             tools.extend([web_search(), x_search(), code_execution()])
         for spec in client_defs:
+            if enable_native and spec["name"] == "web_search":
+                continue
             tools.append(
                 xai_tool(
                     name=spec["name"],
