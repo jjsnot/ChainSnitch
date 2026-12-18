@@ -95,7 +95,7 @@ interface Base<T extends string, D> {
 }
 
 export type CaseEvent =
-  | Base<"case_started", { chain: EvmChainId; seed: { tx_hash: string }; goal: string; model: string; mode: "live" | "replay" }>
+  | Base<"case_started", { chain: EvmChainId; seed: { tx_hash?: string; address?: string }; goal: string; model: string; mode: "live" | "replay" }>
   | Base<"thought", { step: number; text: string }>
   | Base<"tool_call", { step: number; call_id: string; tool: string; args: Record<string, unknown>; origin?: "client" | "server" }>
   | Base<"tool_result", { step: number; call_id: string; tool: string; ok: boolean; summary: string; ev_ids: string[]; error?: string }>
@@ -152,7 +152,8 @@ export interface ReplayInfo {
 
 export interface CreateCase {
   chain: EvmChainId;
-  tx_hash: string;
+  tx_hash?: string;           // provide tx_hash OR address
+  address?: string;           // 0x-prefixed EVM address for wallet-seeded investigations
   goal?: string;
 }
 
@@ -168,7 +169,8 @@ export interface SteerRequest {
 export interface CaseSummary {
   case_id: string;
   chain: EvmChainId;
-  seed_tx: string;
+  seed_tx?: string;
+  seed_address?: string;
   goal: string;
   status: "running" | "waiting" | "done" | "stopped" | "error";
   nodes_count: number;
@@ -179,7 +181,8 @@ export interface CaseSummary {
 export interface CaseSnapshot {
   case_id: string;
   chain: EvmChainId;
-  seed_tx: string;
+  seed_tx?: string;
+  seed_address?: string;
   goal: string;
   model: string;
   mode: "live" | "replay";
@@ -195,7 +198,8 @@ export interface CaseSnapshot {
 export interface DossierExport {
   case_id: string;
   chain: EvmChainId;
-  seed_tx: string;
+  seed_tx?: string;
+  seed_address?: string;
   generated_at: string;       // ISO 8601, UTC
   markdown: string;
   freeze_request: string;

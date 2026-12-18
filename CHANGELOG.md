@@ -1,5 +1,21 @@
 # Changelog
 
+## V1.2 — Live Grok 4.7 Verification, Real Recordings, Address Seed, ERC-20 & Web OSINT · 2026-12-18
+
+- **Live Grok 4.7 Verification & Real Recordings (`recordings/`):**
+  - Ran all 3 reference cases live with `x-ai/grok-4.7` (via OpenRouter) + live web OSINT + real cached Routescan/Midgard/Mempool data and saved 3 real replayable runs served by `GET /api/replays`:
+    - `recordings/ronin.json` (67 events, 3 edges: 500 ETH fact, 5 ETH fact, 750 ETH `mixed_funds` hypothesis, live OFAC/FBI Lazarus web OSINT, 10/10 valid citations, 0 bad).
+    - `recordings/stars_arena.json` (40 events, 13 edges across Avalanche C-Chain including the 266,103.97278 AVAX drain + autonomously discovered same-day 266,000 AVAX transfer + CertiK/SlowMist web OSINT, 22/22 valid citations, 0 bad).
+    - `recordings/thorchain_swap.json` (18 events, verified ETH → BTC cross-chain swap `0.069 ETH → 221,535 sat`, 3/3 valid citations, 0 bad).
+- **Backend Enhancements (`backend/`):**
+  - Added `backend/forensics/osint.py` (`web_search` client tool backed by sponsor Olostep when `OLOSTEP_API_KEY` is set or OpenRouter live web plugin, with SHA-256 disk caching and immutable `Evidence(kind="page")`).
+  - Added wallet-address seeding (`POST /api/cases` accepts `tx_hash` OR `address`) for live arbitrary-wallet demos.
+  - Added optional ERC-20 token transfer support (`include_erc20=true` via Routescan `tokentx`) with strict untrusted token-symbol sanitization.
+  - Added hard execution caps (`CASE_TIMEOUT_SECONDS=120`, `MAX_TOKENS=120000`) alongside `MAX_STEPS` and loop detection, plus OpenRouter `usage.cost` capture.
+- **Verified:**
+  - `pytest -v`: **46 passed** in 0.72s (including new address-seed, token-budget, and ERC-20 sanitization tests).
+  - `tsc --strict --noEmit`: passed 100% on `contract/types.ts`, `contract/ronin_events.json`, and all 3 real `recordings/*.json` streams.
+
 ## V1.1 — Complete Hybrid Backend, Real Labels & Verified Contract · 2026-12-18
 
 - **Contract & Docs (`contract/`, `docs/backend.md`, `README.md`, `agent.md`):**

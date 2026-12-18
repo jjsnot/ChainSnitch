@@ -4,7 +4,7 @@
 
 Built for Grok Build Hackathon Vienna, December 2026.
 
-> **Status · V1 Backend Ready:** complete Python/FastAPI backend, hybrid `xai-sdk` agent loop, real OFAC/Etherscan attribution store, verified offline & live forensic tests, and the shared frontend event contract in [`contract/`](contract/).
+> **Status · V1.2 Live-Verified Backend Ready:** complete Python/FastAPI backend, live Grok 4.7 agent loop with web OSINT, 1,276 real OFAC/Etherscan/Avalanche labels, ERC-20 & address-seed support, 3 real live recordings in `recordings/`, 46 passing tests, and the shared `tsc --strict` frontend contract in [`contract/`](contract/).
 
 ## What you see
 
@@ -76,7 +76,8 @@ cp .env.example .env           # set XAI_API_KEY for live Grok runs
 | [`contract/`](contract/) | Shared TypeScript types, integration guide and Ronin example stream (`tsc --strict` verified) |
 | [`backend/`](backend/) | FastAPI server, hybrid `xai-sdk` Grok agent loop, Routescan/Midgard/Mempool clients, attribution store, verifier and dossier export |
 | [`docs/backend.md`](docs/backend.md) | Complete backend specification, API & tool reference |
-| [`tests/`](tests/) & [`evals/`](evals/) | Unit, integration, E2E API tests and 37 SHA-256 pinned real blockchain captures |
+| [`recordings/`](recordings/) | 3 real live `x-ai/grok-4.7` runs (`ronin`, `stars_arena`, `thorchain_swap`), 35/35 verified citations, served via `GET /api/replays` |
+| [`tests/`](tests/) & [`evals/`](evals/) | 46 unit, integration, E2E API tests and 37 SHA-256 pinned real blockchain captures |
 | [`docs/research/`](docs/research/) | Pre-build hackathon research playbook (architecture sketch superseded) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
 | [`agent.md`](agent.md) | Rules for coding agents working in this repo |

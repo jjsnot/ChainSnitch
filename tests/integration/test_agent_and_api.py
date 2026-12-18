@@ -97,6 +97,7 @@ def _build_test_settings(tmp_path: Path) -> Settings:
     return Settings(
         xai_api_key="test-key",
         grok_model="grok-4.20-scripted",
+        grok_use_native_tools=True,
         data_dir=tmp_path / "data",
         recordings_dir=tmp_path / "recordings",
         max_steps=15,
@@ -505,3 +506,81 @@ async def test_loop_detection_guards_repeated_identical_tool_calls(tmp_path: Pat
             assert r3_payload["ok"] is False
             assert "Loop detected" in r3_payload["error"]
         await manager.aclose()
+
+
+async def test_address_seed_and_token_budget_cap(tmp_path: Path):
+    settings = Settings(
+        xai_api_key="test-key",
+        grok_model="grok-4.7-scripted",
+        data_dir=tmp_path / "data",
+        recordings_dir=tmp_path / "recordings",
+        max_steps=10,
+        max_tokens=500,
+    )
+    ronin_addr = "0x9fae13de16d34873246e48b514fc88581751533f"
+
+    # Transport answering unbounded address explore for ronin_addr
+    base_transport = _fixture_transport()
+    hero_tx = capture("hero_tx")["result"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "action=txlist&" in url and f"address={ronin_addr}" in url and "startblock=0" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "status": "1",
+                    "message": "OK",
+                    "result": [
+                        {
+                            "blockNumber": str(int(hero_tx["blockNumber"], 16)),
+                            "timeStamp": str(int(hero_tx["blockTimestamp"], 16)),
+                            "hash": hero_tx["hash"],
+                            "transactionIndex": str(int(hero_tx["transactionIndex"], 16)),
+                            "from": hero_tx["from"],
+                            "to": hero_tx["to"],
+                            "value": str(int(hero_tx["value"], 16)),
+                            "gasUsed": "21000",
+                            "isError": "0",
+                            "input": "0x",
+                        }
+                    ],
+                },
+            )
+        return base_transport.handle_request(request)
+
+    sess = ScriptedSession(
+        [
+            ModelTurn(
+                text="Drawing seed transfer EV-01.",
+                client_tool_calls=[
+                    ToolInvocation("a1", "update_graph", {"ops": [{"op": "link", "ev_id": "EV-01", "kind": "fact"}]})
+                ],
+                tokens=600,  # exceeds max_tokens=500 -> next step triggers budget stop!
+            ),
+            ModelTurn(
+                text="## Facts\n- Seed address received 500 ETH [EV-01].\n\n## Hypotheses\n- None.\n\n## Open questions\n- None."
+            ),
+        ]
+    )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as raw_http:
+        cached_http = CachedHttpClient(settings.cache_dir, client=raw_http)
+        manager = CaseManager(settings, http=cached_http, session_factory=lambda _s, _p: sess)
+        app = create_app(settings, manager=manager)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # Missing both tx_hash and address -> 422
+            assert (await client.post("/api/cases", json={"chain": 1})).status_code == 422
+
+            res = await client.post("/api/cases", json={"chain": 1, "address": ronin_addr})
+            assert res.status_code == 201
+            cid = res.json()["case_id"]
+            await manager.tasks[cid]
+
+            snap = (await client.get(f"/api/cases/{cid}")).json()
+            assert snap["seed_address"] == ronin_addr
+            assert snap["status"] == "stopped"
+            assert any(e["type"] == "error" and "Token budget" in e["data"]["message"] for e in snap["events"])
+            assert len(snap["edges"]) == 1
+        await manager.aclose()
+

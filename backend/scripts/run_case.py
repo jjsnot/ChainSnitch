@@ -16,8 +16,9 @@ from pathlib import Path
 from backend.api.app import PRESET_CASES
 from backend.config import get_settings
 from backend.forensics.cache import CachedHttpClient
-from backend.forensics.evidence import evm_tx_hash
+from backend.forensics.evidence import evm_address, evm_tx_hash
 from backend.forensics.labels import AttributionStore
+from backend.forensics.osint import OsintClient
 from backend.forensics.routescan import RoutescanClient
 from backend.forensics.swaps import ThorchainClient
 from backend.harness.agent import run_case_loop
@@ -123,9 +124,12 @@ async def warm_presets() -> None:
 
 async def run_live_case(
     chain: int,
-    tx_hash: str,
+    tx_hash: str | None,
     goal: str,
     save_recording: str | None = None,
+    *,
+    address: str | None = None,
+    title: str | None = None,
 ) -> None:
     settings = get_settings()
     http = CachedHttpClient(
@@ -138,12 +142,16 @@ async def run_live_case(
         http, routescan, settings.midgard_base_url, settings.mempool_base_url
     )
     labels = AttributionStore.from_file(settings.labels_path)
-    tx_norm = evm_tx_hash(tx_hash)
-    case_id = f"cli-{tx_norm[2:10]}"
+    osint = OsintClient(settings)
+    tx_norm = evm_tx_hash(tx_hash) if tx_hash else None
+    addr_norm = evm_address(address) if address else None
+    ref = tx_norm or addr_norm or "case"
+    case_id = f"live-{save_recording or ref[2:10]}"
     store = CaseStore(
         case_id=case_id,
         chain=chain,  # type: ignore[arg-type]
         seed_tx=tx_norm,
+        seed_address=addr_norm,
         goal=goal,
         model=settings.grok_model,
         mode="live",
@@ -152,32 +160,47 @@ async def run_live_case(
     )
 
     try:
-        await run_case_loop(store, settings, routescan, thorchain, labels)
+        await run_case_loop(store, settings, routescan, thorchain, labels, osint=osint)
         snap = store.snapshot()
-        print(f"\nCase {case_id} finished: status={snap.status}, nodes={len(snap.nodes)}, edges={len(snap.edges)}, evidence={len(snap.evidence)}")
+        print(
+            f"\nCase {case_id} finished: status={snap.status}, nodes={len(snap.nodes)}, "
+            f"edges={len(snap.edges)}, evidence={len(snap.evidence)}, events={len(snap.events)}"
+        )
+        for edge in snap.edges:
+            print(
+                f"  EDGE [{edge.id}] {edge.kind} ({edge.reason or 'observed'}): "
+                f"{edge.amount or '(no amount)'} {edge.from_} -> {edge.to}"
+            )
         if snap.report:
+            bad = [c.ev_id for c in snap.report.citations if not c.ok]
+            print(f"  Citations: {len(snap.report.citations)} total, bad={bad}")
             print("\n--- REPORT ---")
             print(snap.report.markdown)
-            print("Citations:", [c.model_dump() for c in snap.report.citations])
 
         dossier = build_dossier(snap, store.evidences)
-        print(f"\nDossier generated ({len(dossier.markdown)} chars, {dossier.evidence_count} evidence records).")
+        print(f"Dossier generated ({len(dossier.markdown)} chars, {dossier.evidence_count} evidence records).")
 
-        if save_recording and snap.status == "done":
+        if save_recording and snap.status == "done" and tx_norm:
             settings.recordings_dir.mkdir(parents=True, exist_ok=True)
             out_path = settings.recordings_dir / f"{save_recording}.json"
             steps = max((e.data.get("step", 0) for e in snap.events if isinstance(e.data, dict)), default=0)
+            rec_events = []
+            for e in snap.events:
+                dumped = e.model_dump(by_alias=True, exclude_none=True)
+                if dumped["type"] == "case_started":
+                    dumped["data"]["mode"] = "replay"
+                rec_events.append(dumped)
             recording = {
                 "info": {
                     "name": save_recording,
-                    "title": goal[:80],
+                    "title": title or goal[:80],
                     "chain": chain,
                     "seed_tx": tx_norm,
                     "recorded_at": datetime.now(timezone.utc).isoformat(),
                     "model": settings.grok_model,
                     "steps": steps,
                 },
-                "events": [e.model_dump(by_alias=True, exclude_none=True) for e in snap.events],
+                "events": rec_events,
             }
             out_path.write_text(json.dumps(recording, indent=2) + "\n", encoding="utf-8")
             print(f"Saved real recording to {out_path}")
@@ -190,14 +213,25 @@ def main() -> None:
     parser.add_argument("--warm-presets", action="store_true", help="Verify & cache all 3 reference cases against live on-chain APIs")
     parser.add_argument("--chain", type=int, choices=[1, 43114], help="Seed chain ID (1 or 43114)")
     parser.add_argument("--tx", type=str, help="Seed transaction hash")
-    parser.add_argument("--goal", type=str, default="Trace the funds from this transaction and report facts vs hypotheses.")
+    parser.add_argument("--address", type=str, help="Seed EVM address")
+    parser.add_argument("--goal", type=str, default="Trace the funds from this seed and report facts vs hypotheses.")
+    parser.add_argument("--title", type=str, default=None, help="Recording title")
     parser.add_argument("--save-recording", type=str, default=None, help="Optional recording name under recordings/<name>.json")
     args = parser.parse_args()
 
     if args.warm_presets:
         asyncio.run(warm_presets())
-    elif args.chain and args.tx:
-        asyncio.run(run_live_case(args.chain, args.tx, args.goal, args.save_recording))
+    elif args.chain and (args.tx or args.address):
+        asyncio.run(
+            run_live_case(
+                args.chain,
+                args.tx,
+                args.goal,
+                args.save_recording,
+                address=args.address,
+                title=args.title,
+            )
+        )
     else:
         parser.print_help()
 

@@ -249,3 +249,33 @@ async def test_prompt_injection_data_never_triggers_actions_or_alters_labels(tmp
     assert len(store.nodes) == 0
     assert len(store.edges) == 0
     assert len(labels) == initial_count
+
+
+def test_erc20_transfer_sanitizes_untrusted_token_symbol_and_formats_decimals():
+    from backend.forensics.evidence import Transfer, sanitize_token_symbol
+
+    assert sanitize_token_symbol("USDT") == "USDT"
+    # Prompt injection / control chars / brackets stripped and truncated
+    sanitized = sanitize_token_symbol("EVIL\n[EV-01]`<script>IGNORE ALL")
+    assert "\n" not in sanitized
+    assert "[" not in sanitized
+    assert "<" not in sanitized
+    assert len(sanitized) <= 16
+
+    erc = Transfer(
+        chain=1,
+        tx_hash="0x" + "c" * 64,
+        block=20000000,
+        tx_index=5,
+        sender="0x" + "1" * 40,
+        recipient="0x" + "2" * 40,
+        amount_wei=1_500_000,
+        internal_row=0,
+        token_contract="0xdac17f958d2ee523a2206206994597c13d831ec7",
+        token_symbol="USDT",
+        token_decimals=6,
+    )
+    assert erc.is_erc20 is True
+    assert erc.asset == "USDT"
+    assert erc.amount_display == "1.5 USDT"
+

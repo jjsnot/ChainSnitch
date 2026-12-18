@@ -133,11 +133,13 @@ def build_dossier(
         ]
         pinned_block = "\n## Investigator Pinned Entities\n\n" + "\n".join(rows) + "\n"
 
+    seed_ref = snapshot.seed_tx or snapshot.seed_address or "n/a"
+    seed_label = "Seed Transaction" if snapshot.seed_tx else "Seed Address"
     dossier_md = (
         f"# ChainSnitch Forensic Case Dossier — `{snapshot.case_id}`\n\n"
         f"- **Generated (UTC):** {generated_at}\n"
         f"- **Seed Chain:** `{snapshot.chain}`\n"
-        f"- **Seed Transaction:** `{snapshot.seed_tx}`\n"
+        f"- **{seed_label}:** `{seed_ref}`\n"
         f"- **Model:** `{snapshot.model}` (`{snapshot.mode}`)\n"
         f"- **Status:** `{snapshot.status}`\n"
         f"- **Verified Records:** {len(evidences)}\n\n"
@@ -184,10 +186,10 @@ def build_dossier(
         f"Subject: Urgent Asset Preservation & Trace Inquiry — Case {snapshot.case_id}\n\n"
         f"To: Compliance & Law Enforcement Response Team\n"
         f"Date (UTC): {generated_at}\n"
-        f"Originating Seed Transaction (Chain {snapshot.chain}): {snapshot.seed_tx}\n\n"
+        f"Originating Seed ({seed_label}, Chain {snapshot.chain}): {seed_ref}\n\n"
         f"1. Summary of On-Chain Trace\n"
-        f"   We are investigating suspected illicit funds originating from seed transaction "
-        f"{snapshot.seed_tx}. The following on-chain movements were captured with immutable "
+        f"   We are investigating suspected illicit funds originating from "
+        f"{seed_ref}. The following on-chain movements were captured with immutable "
         f"API snapshots:\n\n"
         + ("\n".join(tx_bullets) if tx_bullets else "- No transfers recorded yet.")
         + "\n\n2. Relevant Attributed / Exchange Addresses\n"
@@ -205,6 +207,7 @@ def build_dossier(
         case_id=snapshot.case_id,
         chain=snapshot.chain,
         seed_tx=snapshot.seed_tx,
+        seed_address=snapshot.seed_address,
         generated_at=generated_at,
         markdown=dossier_md,
         freeze_request=freeze_request,

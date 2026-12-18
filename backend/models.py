@@ -171,7 +171,8 @@ class ReplayInfo(BaseModel):
 
 class CreateCase(BaseModel):
     chain: EvmChainId
-    tx_hash: str
+    tx_hash: str | None = None
+    address: str | None = None
     goal: str | None = None
 
 
@@ -182,7 +183,8 @@ class CaseCreated(BaseModel):
 class CaseSummary(BaseModel):
     case_id: str
     chain: EvmChainId
-    seed_tx: str
+    seed_tx: str | None = None
+    seed_address: str | None = None
     goal: str
     status: CaseStatus
     nodes_count: int
@@ -193,7 +195,8 @@ class CaseSummary(BaseModel):
 class CaseSnapshot(BaseModel):
     case_id: str
     chain: EvmChainId
-    seed_tx: str
+    seed_tx: str | None = None
+    seed_address: str | None = None
     goal: str
     model: str
     mode: Literal["live", "replay"]
@@ -209,7 +212,8 @@ class CaseSnapshot(BaseModel):
 class DossierExport(BaseModel):
     case_id: str
     chain: EvmChainId
-    seed_tx: str
+    seed_tx: str | None = None
+    seed_address: str | None = None
     generated_at: str
     markdown: str
     freeze_request: str

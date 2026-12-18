@@ -228,7 +228,8 @@ class RoutescanClient:
     ) -> tuple[int | None, list[dict[str, str]], dict[str, Any]]:
         """Establish recipient opening balance before transfer, or return None."""
         if (
-            transfer.internal_row is not None
+            transfer.is_erc20
+            or transfer.internal_row is not None
             or not transfer.block
             or transfer.sender == transfer.recipient
         ):
@@ -343,6 +344,7 @@ class RoutescanClient:
         to_block: int | None = None,
         limit: int = 10,
         cursor: str | None = None,
+        include_erc20: bool = False,
     ) -> AddressPage:
         if chain not in (1, 43114):
             raise ValueError(f"Unsupported chain: {chain}. Use 1 (Ethereum) or 43114 (Avalanche).")
@@ -381,6 +383,19 @@ class RoutescanClient:
 
         normal_rows = self._extract_list(normal_resp, "txlist")
         internal_rows = self._extract_list(internal_resp, "txlistinternal")
+
+        token_resp: CachedResponse | None = None
+        token_rows: list[dict[str, Any]] = []
+        if include_erc20:
+            token_url = self._api(
+                chain,
+                f"module=account&action=tokentx&address={addr}"
+                f"&startblock={start}&endblock={end}&page=1&offset={fetch_window}&sort=asc",
+            )
+            token_resp = await self.http.get_json(
+                token_url, cache_predicate=self._is_cacheable_account
+            )
+            token_rows = self._extract_list(token_resp, "tokentx")
 
         candidates: list[tuple[Transfer, CachedResponse, dict[str, Any]]] = []
 
@@ -450,6 +465,44 @@ class RoutescanClient:
                 timestamp=iso_from_unix(row.get("timeStamp")),
             )
             candidates.append((t, internal_resp, row))
+
+        if token_resp is not None and token_rows:
+            per_tx_erc20_idx: dict[str, int] = {}
+            for row in token_rows:
+                raw_val = str(row.get("value", "0"))
+                if not re.fullmatch(r"[0-9]+", raw_val) or raw_val == "0":
+                    continue
+                if not row.get("from") or not row.get("to") or not row.get("hash") or not row.get("contractAddress"):
+                    continue
+                try:
+                    sender = evm_address(row["from"])
+                    recipient = evm_address(row["to"])
+                    token_contract = evm_address(row["contractAddress"])
+                    h = evm_tx_hash(row["hash"])
+                    blk = int(row["blockNumber"])
+                    tx_idx = int(row.get("transactionIndex") or 0)
+                    dec = int(row.get("tokenDecimal") or 18)
+                except (KeyError, ValueError):
+                    continue
+                row_i = per_tx_erc20_idx.get(h, 0)
+                per_tx_erc20_idx[h] = row_i + 1
+                if not self._matches_direction(addr, sender, recipient, direction):
+                    continue
+                t = Transfer(
+                    chain=chain,
+                    tx_hash=h,
+                    block=blk,
+                    tx_index=tx_idx,
+                    sender=sender,
+                    recipient=recipient,
+                    amount_wei=int(raw_val),
+                    internal_row=row_i,
+                    timestamp=iso_from_unix(row.get("timeStamp")),
+                    token_contract=token_contract,
+                    token_symbol=row.get("tokenSymbol"),
+                    token_decimals=dec,
+                )
+                candidates.append((t, token_resp, row))
 
         candidates.sort(
             key=lambda item: (

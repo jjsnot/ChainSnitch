@@ -277,10 +277,18 @@ class OpenAICompatibleSession:
                 )
         self._messages.append(assistant_entry)
         tokens = int(getattr(resp.usage, "total_tokens", 0) or 0)
+        cost_usd: float | None = None
+        if resp.usage is not None:
+            raw_cost = getattr(resp.usage, "cost", None)
+            if raw_cost is None and getattr(resp.usage, "model_extra", None):
+                raw_cost = resp.usage.model_extra.get("cost")
+            if isinstance(raw_cost, (int, float)):
+                cost_usd = float(raw_cost)
         return ModelTurn(
             text=(msg.content or "").strip(),
             client_tool_calls=client_calls,
             tokens=tokens,
+            cost_usd=cost_usd,
         )
 
     async def aclose(self) -> None:

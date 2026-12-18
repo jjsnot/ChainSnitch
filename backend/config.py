@@ -16,11 +16,15 @@ class Settings(BaseSettings):
     )
 
     xai_api_key: str = ""
-    grok_model: str = "grok-4.20"
+    grok_model: str = "x-ai/grok-4.7"
     xai_base_url: str = "https://api.x.ai/v1"
     grok_use_native_tools: bool = True
+    openrouter_web_search: bool = True
+    olostep_api_key: str = ""
 
     max_steps: int = 30
+    case_timeout_seconds: float = 120.0
+    max_tokens: int = 120_000
     data_dir: Path = ROOT_DIR / "data"
     recordings_dir: Path = ROOT_DIR / "recordings"
     labels_path: Path = Path(__file__).resolve().parent / "data" / "labels.json"
@@ -54,9 +58,13 @@ class Settings(BaseSettings):
 
     @property
     def native_tools(self) -> list[str]:
-        if not self.grok_use_native_tools:
-            return []
-        return ["web_search", "x_search", "code_execution"]
+        if self.grok_use_native_tools:
+            return ["web_search", "x_search", "code_execution"]
+        if self.olostep_api_key.strip() or (
+            self.openrouter_web_search and "openrouter.ai" in self.xai_base_url.lower()
+        ):
+            return ["web_search"]
+        return []
 
 
 @lru_cache(maxsize=1)

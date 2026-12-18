@@ -8,7 +8,7 @@ The backend runs one hybrid Grok agent loop and streams everything it does as ev
 ## Quick frontend integration
 
 1. Start screen: call `GET /api/presets` for 1-click live demo cases (Ronin ETH, Stars Arena Avalanche, THORChain ETH → BTC) and `GET /api/replays` for recorded runs.
-2. Live case: `POST /api/cases` with `{ chain, tx_hash, goal? }` → returns `201 { case_id }`.
+2. Live case: `POST /api/cases` with `{ chain, tx_hash?, address?, goal? }` (provide `tx_hash` OR `address`) → returns `201 { case_id }`.
 3. Open SSE: `new EventSource("/api/cases/" + case_id + "/stream")`. Every frame has `id: <seq>`, `event: <type>`, `data: <CaseEvent JSON>`.
    - Deduplicate incoming events by `seq` on the client (the backend also respects `Last-Event-ID` and `?after_seq=<n>` on reconnect).
    - On page reload (`F5`), fetch `GET /api/cases/{id}` (`CaseSnapshot`) to restore `nodes`, `edges`, `events`, `report` (with `citations`) and any `pending_question`, then open `/stream?after_seq=<last_seq>` if `status` is `"running"` or `"waiting"`.
