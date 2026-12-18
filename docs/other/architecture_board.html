@@ -722,53 +722,53 @@
         }
       },
       {
-        id: 'n_verifier', x: 455, y: 595, w: 265, h: 155, accent: 'audit', badge: 'OBSERVABILITY',
-        title: { ua: 'Citation Verifier + Langfuse', en: 'Citation Verifier + Langfuse' },
+        id: 'n_verifier', x: 455, y: 595, w: 265, h: 155, accent: 'audit', badge: 'SOFT / STRICT / OFF',
+        title: { ua: 'Citation Verifier + RuntimePolicy', en: 'Citation Verifier + RuntimePolicy' },
         bullets: {
           ua: [
-            'Перевіряє 100% посилань <code>[EV-XX]</code>',
-            'Підставляє точні хеші й суми з БД',
-            '<code>@observe()</code> на кожному кроці агента',
-            'Судовий <code>Chain of Custody</code> трейс'
+            '<strong>Дефолт:</strong> <code>soft</code> + <code>advisory</code> (не блокує)',
+            'Гарячі перемикачі: <code>PATCH /runtime-policy</code>',
+            'Зберігає <code>provenance</code> + <code>verification_status</code>',
+            '<code>Langfuse @observe()</code> на кожному кроці'
           ],
           en: [
-            'Validates 100% of <code>[EV-XX]</code> citations',
-            'Hydrates verified tx hashes & amounts',
-            '<code>@observe()</code> on every agent & tool call',
-            'Court-auditable <code>Chain of Custody</code>'
+            '<strong>Default:</strong> <code>soft</code> + <code>advisory</code> (non-blocking)',
+            'Hot-toggle switches: <code>PATCH /runtime-policy</code>',
+            'Preserves <code>provenance</code> + <code>verification_status</code>',
+            '<code>Langfuse @observe()</code> on every turn'
           ]
         },
         details: {
-          stack: 'backend/harness/verifier.py + Langfuse Python SDK (Hackathon Sponsor)',
-          role: 'Checks case, record and kind. Python renders all factual details.',
-          contract: 'Every tool call, prompt, token count, and verified EvidenceRecord is linked to a Langfuse trace URL.'
+          stack: 'backend/config/runtime_policy.py + backend/harness/verifier.py + Langfuse SDK',
+          role: 'Switches Graph Engine (hybrid/deterministic/llm_direct), Citation Verifier (soft/strict/off), Auto Pruning (on/off), and Reasoning Validation (advisory/blocking/off) on the fly without context loss.',
+          contract: 'Every node, edge, and citation tracks provenance (deterministic_engine | llm_direct | human_steer) and verification_status (verified | advisory_warning | unverified | bypassed).'
         }
       },
       {
-        id: 'n_engine', x: 795, y: 145, w: 295, h: 245, accent: 'engine', badge: 'PYTHON CORE',
-        title: { ua: 'Deterministic Forensics Engine', en: 'Deterministic Forensics Engine' },
+        id: 'n_engine', x: 795, y: 145, w: 295, h: 245, accent: 'engine', badge: 'HYBRID CORE',
+        title: { ua: 'Forensics Engine (Hybrid Default)', en: 'Forensics Engine (Hybrid Default)' },
         bullets: {
           ua: [
-            'Єдиний компонент, що мутує граф фактів',
+            '<strong>Hybrid default:</strong> Python-тули + прямий запис LLM',
             '<strong>DeFi Semantic Units</strong> (AMLGuard): згортає DEX/мости',
             '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
             '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
-            '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
-            '<strong>Auto-Sink Pruning:</strong> зупинка на біржах (&gt;5k tx)'
+            '<strong>Reasoning Validation:</strong> <code>advisory</code> попередження',
+            '<strong>Auto Pruning:</strong> <code>on</code> / <code>off</code> на CEX sink'
           ],
           en: [
-            'Sole component allowed to mutate graph truth',
+            '<strong>Hybrid default:</strong> Python tools + direct LLM writes',
             '<strong>DeFi Semantic Units</strong> (AMLGuard): unpack DEX/bridge',
             '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
             '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
-            '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
-            '<strong>Auto-Sink Pruning:</strong> auto-halt on high-vol sinks'
+            '<strong>Reasoning Validation:</strong> <code>advisory</code> warnings',
+            '<strong>Auto Pruning:</strong> <code>on</code> / <code>off</code> on CEX sinks'
           ]
         },
         details: {
-          stack: 'Python 3.12, httpx (async), deterministic algorithms',
-          role: 'Executes 10 verifiable forensic tools, converts noisy raw blockchain logs into compact semantic units, and mints immutable EvidenceRecords.',
-          contract: 'Always returns structured EvidenceRecords + GraphPatch; zero free-form guesses.'
+          stack: 'Python 3.12, httpx (async), deterministic algorithms + direct LLM graph ops',
+          role: 'Runs 10 deterministic forensic tools and allows direct LLM graph mutations in hybrid/llm_direct modes while preserving provenance and emitting non-blocking Python warnings.',
+          contract: 'Returns EvidenceRecords + GraphPatch with provenance, verification_status, and optional advisory warnings.'
         }
       },
       {
@@ -1044,50 +1044,50 @@
 
       // --- FRAME 3: ZERO-HALLUCINATION & 10 TOOLS ---
       {
-        id: 'z1', x: 1720, y: 135, w: 315, h: 165, accent: 'engine', badge: 'STEP 1 · TRUTH',
-        title: { ua: '1. Python карбує EV-ID', en: '1. Python Mints EV-IDs' },
+        id: 'z1', x: 1720, y: 135, w: 315, h: 165, accent: 'engine', badge: 'STEP 1 · HYBRID',
+        title: { ua: '1. Hybrid Graph + Provenance', en: '1. Hybrid Graph + Provenance' },
         bullets: {
           ua: [
-            'Сирі API проходять тільки через Python',
-            'Кожна tx отримує незмінний <code>EV-01..N</code>',
-            'LLM не має доступу на запис у граф'
+            'Python карбує <code>EV-01..N</code> (цілі wei/sat)',
+            'У <code>hybrid</code> LLM теж може змінювати граф',
+            'Кожен запис має <code>provenance</code> та статус'
           ],
           en: [
-            'Raw APIs pass exclusively via Python',
-            'Every tx gets immutable <code>EV-01..N</code>',
-            'LLM has zero write access to graph'
+            'Python mints <code>EV-01..N</code> (integer wei/sat)',
+            'In <code>hybrid</code> LLM can mutate graph directly',
+            'Every item keeps <code>provenance</code> & status'
           ]
         }
       },
       {
-        id: 'z2', x: 2085, y: 135, w: 315, h: 165, accent: 'harness', badge: 'STEP 2 · REASON',
-        title: { ua: '2. Grok бачить стислий стан', en: '2. Grok Sees Compact State' },
+        id: 'z2', x: 2085, y: 135, w: 315, h: 165, accent: 'harness', badge: 'STEP 2 · ADVISORY',
+        title: { ua: '2. Grok + Non-Blocking Checks', en: '2. Grok + Non-Blocking Checks' },
         bullets: {
           ua: [
-            'Замість 50k JSON — &lt;2k Semantic Graph',
-            'Викликає 10 тулів за пріоритетом taint',
-            'У тексті цитує лише <code>[EV-04]</code>'
+            'Стислий стан + прямі граф-тули',
+            '<code>advisory</code> попередження без блокування',
+            'Перемикачі на льоту без втрати контексту'
           ],
           en: [
-            'Instead of 50k JSON — &lt;2k Semantic Graph',
-            'Invokes 10 tools ranked by taint share',
-            'Cites only <code>[EV-04]</code> in reasoning'
+            'Compact state + direct graph tools',
+            '<code>advisory</code> warnings without blocking',
+            'Hot-toggle layers without context loss'
           ]
         }
       },
       {
         id: 'z3', x: 2450, y: 135, w: 310, h: 165, accent: 'audit', badge: 'STEP 3 · VERIFY',
-        title: { ua: '3. Verifier підставляє факти', en: '3. Verifier Hydrates Facts' },
+        title: { ua: '3. Verifier (soft | strict | off)', en: '3. Verifier (soft | strict | off)' },
         bullets: {
           ua: [
-            'Звіряє справу, тип і <code>[EV-XX]</code>',
-            'Авто-підставляє точні хеші й посилання',
-            'Окремо показує гіпотези й атрибуції'
+            '<code>soft</code> (default): підставляє валідні, не ламає досьє',
+            '<code>strict</code>: відхиляє все досьє на 1 помилці',
+            'Evals визначать цінність кожної прослойки'
           ],
           en: [
-            'Checks case, kind and <code>[EV-XX]</code>',
-            'Auto-hydrates exact hashes & links',
-            'Separates hypotheses and attributions'
+            '<code>soft</code> (default): hydrates valid IDs, never breaks',
+            '<code>strict</code>: fails closed on any bad ID',
+            'Evals empirically validate each guardrail'
           ]
         }
       },
@@ -1123,6 +1123,8 @@
     "risk": "critical | high | sink | neutral",
     "taint_pct": 94.2,
     "status": "frontier | expanded | pruned_sink",
+    "provenance": "deterministic_engine | llm_direct | human_steer",
+    "verification_status": "verified | advisory_warning | unverified | bypassed",
     "actor_id": "lead_agent" // v2: tracer | osint | skeptic
   }],
   "edges": [{

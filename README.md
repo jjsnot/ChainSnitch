@@ -14,7 +14,8 @@ See [expected results](evals/cases), [request URLs and SHA-256 digests](tests/fi
 
 - Store amounts as Python integers in wei or satoshis. Each movement keeps its direction and position in a pinned response.
 - A verified zero opening balance supports an observed inbound edge. A positive balance produces a `mixed_funds` hypothesis. Missing or imprecise history produces `unknown_balance`. The underlying movement stays available in every case.
-- The model selects a case, evidence ID and kind. Python renders the statement from the stored record. An attribution requires its own source and date. A swap requires matched transaction legs.
+- The current `backend/harness/verifier.py` implements `strict` mode (the model selects a case, evidence ID and kind; Python renders from the stored record and fails the dossier on a single invalid ID). An attribution requires its own source and date; a swap requires matched transaction legs.
+- Planned agent runtime switches (`RuntimePolicy`, defaults: Graph Engine `hybrid`, Citation Verifier `soft`, Auto Pruning `on`, Reasoning Validation `advisory`) let the LLM mutate the graph directly, surface non-blocking Python warnings, hot-toggle any guardrail without losing context, and preserve `provenance` + `verification_status` for empirical ablation in evals. See [architecture](docs/english/product_architecture_and_demo.md).
 - Display heuristic ranks as `score 90/100`. A score has no calibrated probability interpretation.
 
 ## Known limitations

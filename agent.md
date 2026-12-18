@@ -17,7 +17,18 @@
 2. **Maintain Detailed Changelog:** Before committing each stage, append a detailed entry (what changed, key engineering decisions, files touched, verification results) to `docs/other/changelog.md` and mirror it in `docs/english/changelog.md`.
 
 ## Core Architectural Rules
-1. **Evidence Graph:** Only Python creates evidence. The model selects case-scoped evidence IDs and kinds. Render from typed records only. Separate observations, dated attributions, hypotheses and verified swaps. Store native amounts as integer wei or satoshis. Classify positive pre-credit balances as `mixed_funds` and unavailable balances as `unknown_balance`. Use ordinal scores out of 100. See README for the limits of these rules.
+1. **Hybrid-First Evidence Graph & Runtime Policy (`backend/config/runtime_policy.py`):**
+   - Keep the deterministic Python evidence engine (`ObservedFact`, `Attribution`, `Hypothesis`, `VerifiedSwap`, integer wei/sat, `mixed_funds`, `unknown_balance`, ordinal scores `/100`), **but run guardrails behind hot-togglable runtime switches** so rigid middleware never deadlocks the agent:
+     - `Graph Engine`: **`hybrid`** (default) | `deterministic` | `llm_direct`
+     - `Citation Verifier`: **`soft`** (default) | `strict` | `off` *(note: current `backend/harness/verifier.py` implements `strict`, where one wrong ID fails the whole dossier; `soft` hydrates valid IDs and warns without failing)*
+     - `Auto Pruning`: **`on`** (default) | `off`
+     - `Reasoning Validation`: **`advisory`** (default) | `blocking` | `off`
+   - **Four Mandatory Principles:**
+     1. **Direct LLM Graph Writes:** In `hybrid` and `llm_direct`, the LLM may mutate the graph directly (e.g., `upsert_node`, `upsert_edge`, `annotate_node`).
+     2. **Non-Blocking Python Warnings:** Python may emit structured warnings without blocking the agent loop or breaking the dossier (`advisory` / `soft`).
+     3. **Hot-Toggle Without Context Loss:** Any guardrail layer can be switched on the fly (`.env`, `PATCH /api/runtime-policy`, or hidden Dev Panel) without resetting active investigation state or context.
+     4. **Provenance & Verification Status:** Every node, edge, hypothesis, and citation preserves `provenance` (`deterministic_engine` | `llm_direct` | `human_steer`) and `verification_status` (`verified` | `advisory_warning` | `unverified` | `bypassed`).
+   - **Empirical Validation:** Use `evals/run_evals.py` ablation runs across policy profiles to determine which guardrails actually justify their existence. See README for the limits of deterministic balance rules.
 2. **Model-Agnostic LLM Layer (Grok Default):** Use `Grok API` (`Fast` + `Reasoning` tiers) as the default for hackathon demo and testing, behind a unified `LLMProvider` interface (`backend/harness/providers.py`) supporting any API model (OpenAI, Anthropic, Gemini, OpenRouter, Ollama).
 3. **v2-Ready Pluggable Brain & Multi-Agent:**
    - Keep `backend/forensics/`, `EvidenceGraph`, and `Citation Verifier` strictly decoupled from the LLM loop behind `AgentBrain` (`backend/harness/base.py`) so external coding agents (**Codex, Claude Code, Antigravity, Grok Build**) can later plug in as the main orchestrator via a thin MCP server (`backend/mcp_server.py`).

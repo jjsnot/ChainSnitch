@@ -77,7 +77,7 @@
 ### 3 залізні аргументи відлаштування (відповідь журі на «Чим ви кращі за TRM / trace.ai?»)
 1. **Суверенітет і прозорість замість $100k black-box (B2G / країни ЄС):** Chainalysis і TRM — закриті американські хмарні платформи. Держоргани та суди в ЄС потребують *data sovereignty* (self-hosted розгортання без зливу справ у чужу хмару) та *explainability* (відкриті алгоритми і прозорі GraphSense TagPacks замість чорної скриньки).
 2. **Інтерактивний Human-in-the-Loop Harness (як Cursor), а не «кнопка-репорт» (як `trace.ai`):** Замість статичного репорту агент будує граф наживо, зупиняється на складних розвилках (міксер, міст, CEX), показує гіпотези з `heuristic score` і дає слідчому кліком направляти розслідування (*spatial steering*).
-3. **Zero-Hallucination Evidence Graph:** Кожне твердження в графі та фінальному досьє апаратно прив'язане до верифікованого `evidence_id` (tx hash + блок + сума).
+3. **Hybrid Evidence Graph із прозорим походженням (`provenance` & `verification_status`):** Основний режим `hybrid` поєднує детермінований Python-рушій (точні tx hash, блоки, цілі суми в wei/sat) із правом LLM напряму доповнювати граф і формувати висновки без штучних блокувань. Кожен факт чесно зберігає походження й статус перевірки, а будь-яка прослойка (`Graph Engine`, `Citation Verifier`, `Auto Pruning`, `Reasoning Validation`) перемикається на льоту без втрати контексту.
 
 ---
 
@@ -163,7 +163,7 @@
 
 | Проблема звичайного Coding Agent (Claude Code / Codex) | Рішення **ChainSnitch (Forensic Agent Harness + GUI)** |
 | :--- | :--- |
-| **1. Галюцинації адрес і зв'язків.** Одна вигадана транзакція знищує доказову базу. | **Deterministic Evidence Graph (Zero-Hallucination):** Агент НЕ має права писати факти «з голови» — він викликає детерміновані форензик-тули, кожен факт отримує `evidence_id` з tx hash, блоком і сумою. Звіт компілюється тільки з перевірених вузлів графа. |
+| **1. Галюцинації адрес і зв'язків без прозорого походження.** Одна вигадана транзакція знищує доказову базу, а жорсткі прослойки часто блокують агента. | **Hybrid Evidence Graph + Provenance & Hot-Toggle Guardrails:** Детермінований Python-рушій карбує `evidence_id` (tx hash, блок, цілі wei/sat), водночас LLM може напряму доповнювати граф (`hybrid` default), а Python попереджає без блокування (`soft` / `advisory`). Кожен вузол і цитата зберігають `provenance` та `verification_status`; за потреби одним кліком вмикається `strict` або `off`. |
 | **2. Вибух контекстного вікна.** У гаманця біржі чи пулу 50,000+ транзакцій — CLI-агент тоне в JSON і спалює токени. | **Semantic Compression & Sink Pruning:** Тул-шар автоматично згортає DEX/мости у зрозумілі *Semantic Units* (як в AMLGuard) і автоматично зупиняє трасування на CEX/DEX liquidity sinks (позначаючи їх як термінальні точки). |
 | **3. Лінійний текстовий чат.** Неможливо бачити розгалуження на 30 гаманців у 3 блокчейнах у терміналі. | **Live Spatial Investigation Graph (GUI):** Інтерактивний граф (React Flow / Cytoscape) малюється в реальному часі під час роботи агента, показуючи потоки, часову шкалу, блокчейни й рівні ризику. |
 | **4. Немає форензик-алгоритмів.** Звичайний агент не рахує FIFO taint і не матчить міксери/мости. | **Спеціалізовані форензик-примітиви:** `trace_taint(fifo/haircut)`, `resolve_crosschain_bridge()`, `score_mixer_candidates(timing+gas+fifo)`, `match_tagpacks_ofac()`, `osint_enrich()`. |
@@ -174,13 +174,13 @@
 ```mermaid
 flowchart LR
     U["Слідчий (Human-in-the-Loop GUI)"] <-->|"Spatial Steering + Live Graph Stream"| H["Agent Harness (Grok API + State Machine)"]
-    H -->|"Structured Tool Calls"| T["Deterministic Forensics Engine"]
+    H -->|"Structured Tool Calls + Direct Graph Ops (hybrid)"| T["Forensics Engine + RuntimePolicy (hybrid/soft/advisory)"]
     T --> D1["Multi-Chain Fetchers (ETH / AVAX / BTC)"]
     T --> D2["Cross-Chain Resolvers (THORChain Midgard / Wormhole / LayerZero)"]
     T --> D3["Heuristics (Taint, Peel Chains, Mixer Timing/Gas)"]
     T --> D4["Local Attribution DB (GraphSense TagPacks + OFAC + Labels)"]
     T --> D5["Off-Chain OSINT (Olostep / Apify)"]
-    T -->|"Verified Nodes & Edges Only"| G[("Evidence Graph Store + Langfuse Audit")]
+    T -->|"Provenance + Verification Status"| G[("Evidence Graph Store + Langfuse Audit")]
     G -->|"Live SSE Updates + Court-Ready Dossier"| U
 ```
 

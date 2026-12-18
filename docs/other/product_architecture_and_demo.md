@@ -1,7 +1,7 @@
 # ChainSnitch — Як продукт працює для юзера, що під капотом і як презентувати
 
 > **Фокус:** Робоча, амбітна версія для перемоги в обох треках (**€1,500 SpaceXSI Best AI Agent** + **€500 Crypto Club Vienna / Team1**).
-> Це не «чат із блокчейном», а **Cursor для крипто-розслідувань** — просторовий граф-воркспейс + детермінований форензик-рушій + Grok Agent Harness із нульовою галюцинацією хешів.
+> Це не «чат із блокчейном», а **Cursor для крипто-розслідувань** — просторовий граф-воркспейс + гібридний форензик-рушій із прозорим походженням даних (`provenance`) + Grok Agent Harness із перемикачами прослойок на льоту.
 
 ---
 
@@ -100,7 +100,7 @@
 
 ---
 
-### 2. Верифіковані докази та межі висновків
+### 2. Верифіковані докази, межі висновків та перемикачі прослойок (`RuntimePolicy`)
 
 Python зберігає напрямок, хеш, позицію переказу і цілі суми в wei або satoshi. Базовий рух коштів зберігається незалежно від статусу ребра трасування.
 
@@ -109,7 +109,28 @@ Python зберігає напрямок, хеш, позицію переказ�
 - `Attribution` — мітка з джерелом та датою. Сам переказ не доводить власника.
 - `VerifiedSwap` — дві перевірені частини обміну з конкретним BTC-виходом.
 
-Модель вибирає лише `case_id`, `ev_id`, `kind`. Python відхиляє інші поля, порожнє досьє, чужу справу та неправильний тип. Текст формує `backend/harness/verifier.py`. Евристики показуємо як `score 90/100`. Деталі відкладеної математики є в [README](../../README.md#known-limitations).
+#### Чому ми не замикаємо систему намертво на жорстких прослойках
+Поточна реалізація `backend/harness/verifier.py` працює в режимі `strict`: модель вибирає лише `case_id`, `ev_id`, `kind`, і **один помилковий або невалідний ID ламає все досьє**. Так само жорсткий детермінований парсер здатен заблокувати агента на нестандартному DeFi-контракті або мості, де сама LLM легко розбирається.
+
+Тому **основний режим архітектури — `hybrid`**, а всі прослойки керуються через центральний `RuntimePolicy` (`backend/config/runtime_policy.py`), який можна перемикати в 1 клік (`.env`, `PATCH /api/runtime-policy` або прихована Dev-панель `Cmd+Shift+D` / `?debug=1`, не перевантажуючи основний UI):
+
+| Перемикач (`RuntimePolicy`) | Default | Альтернативи | Поведінка |
+| :--- | :--- | :--- | :--- |
+| **Graph Engine** (`graph_engine_mode`) | **`hybrid`** | `deterministic`, `llm_direct` | У `hybrid` працюють детерміновані тули **і** LLM може напряму змінювати граф (`upsert_node`, `upsert_edge`, `annotate_node`); `deterministic` обмежує запис лише Python-рушієм; `llm_direct` обходить детермінований reasoning-шар. |
+| **Citation Verifier** (`citation_verifier_mode`) | **`soft`** | `strict`, `off` | `soft` підставляє перевірені записи для валідних `[EV-XX]`, а для невалідних додає попередження без падіння всього досьє; `strict` відхиляє все досьє при будь-якій помилці (поточний `verifier.py`); `off` пропускає вивід LLM напряму. |
+| **Auto Pruning** (`auto_pruning`) | **`on`** | `off` | Автоматично зупиняє обхід на підтверджених CEX/DEX sink'ах; при `off` дозволяє агенту копати далі без авто-обрізання. |
+| **Reasoning Validation** (`reasoning_validation`) | **`advisory`** | `blocking`, `off` | `advisory` — Python перевіряє висновки/типи й повертає структуровані попередження, **не блокуючи** агента; `blocking` — жорстко відхиляє невалідні кроки; `off` — повний bypass. |
+
+#### 4 ключові принципи прослойок
+1. **LLM може напряму змінювати граф:** у `hybrid` і `llm_direct` агент не заблокований набором захардкоджених парсерів і може додавати вузли, ребра, нотатки та інтерпретації напряму.
+2. **Python може попереджати про помилки без блокування агента:** у дефолтних режимах (`soft` + `advisory`) Python підсвічує розбіжності й непідтверджені ID як попередження, не зупиняючи розслідування і не руйнуючи досьє.
+3. **Будь-яку прослойку можна відключити на льоту без втрати контексту:** зміна `RuntimePolicy` через API або Dev-панель миттєво змінює поведінку middleware/enforcement, не скидаючи поточний граф, історію розслідування й KV-cache (визначення тулів лишаються зареєстрованими, змінюється лише політика виконання).
+4. **Зберігаємо походження даних і статус їх перевірки:** кожен вузол, ребро, гіпотеза й цитата зберігають метадані:
+   - `provenance`: `"deterministic_engine"` | `"llm_direct"` | `"human_steer"`
+   - `verification_status`: `"verified"` | `"advisory_warning"` | `"unverified"` | `"bypassed"`
+   - `warnings`: список неблокуючих попереджень від Python (якщо є).
+
+> **Емпіричний підхід:** закладаємо ці 4 перемикачі в архітектуру зараз, а далі через **ablation-прогін у `evals/run_evals.py`** на реальних кейсах визначаємо, які прослойки реально підвищують якість, а які не виправдовують свого існування. Евристики показуємо як `score 90/100`. Деталі відкладеної математики є в [README](../../README.md#known-limitations).
 
 ---
 
@@ -120,16 +141,17 @@ Python зберігає напрямок, хеш, позицію переказ�
 1. **`INTAKE`**: Парсимо ввід юзера (regex визначає `tx_hash`, `EVM address`, `BTC address`, або Grok витягує сутності з тексту).
 2. **`SEED_INGEST`**: Детермінований фетчер тягне стартову транзакцію/адресу, миттєво проганяє через `lookup_attribution()` і стрімить перший вузол на фронтенд через SSE (`event: graph_patch`).
 3. **`PLAN_NEXT_STEP` (Grok Fast)**: Агент отримує стислий стан графа (`active_frontier` — вузли, які ще не розкриті і не є sink'ами, з їхніми taint-сумами й тегами) і викликає 1 або кілька паралельних тулів.
-4. **`EXECUTE_TOOLS` (Python Async)**: Виконуються детерміновані форензик-тули. Кожен тул:
-   - оновлює `EvidenceGraph` новими вузлами/ребрами/доказами (`EV-xx`);
-   - запускає **Auto-Sink Pruning** (якщо адреса має тег `CEX_HOT_WALLET` або `DEX_POOL` з >5,000 транзакцій — позначає як `TERMINAL_SINK`, не розгортаючи 50,000 чужих юзерів!);
+4. **`EXECUTE_TOOLS` (Python Async + RuntimePolicy)**: Виконуються детерміновані форензик-тули та (в режимах `hybrid` / `llm_direct`) прямі мутації графа від LLM. Кожен крок:
+   - оновлює `EvidenceGraph` новими вузлами/ребрами/доказами (`EV-xx`) із фіксацією `provenance` і `verification_status`;
+   - за `reasoning_validation="advisory"` додає неблокуючі попередження Python (`warnings`), якщо виявлено розбіжності;
+   - за `auto_pruning="on"` запускає **Auto-Sink Pruning** (якщо адреса має підтверджену мітку `CEX_HOT_WALLET` або high-volume sink — позначає `TERMINAL_SINK`, при `off` дозволяє копати далі);
    - пушить інкрементальний патч на фронт через SSE (`event: step_log`, `event: graph_patch`, `event: hypothesis_added`).
-5. **`HUMAN_INTERRUPT_CHECK`**: Після кожного кроку цикл перевіряє чергу команд від користувача (`POST /api/cases/{id}/steer`). Якщо слідчий клікнув вузол на графі (*«Deep-dive this branch»*, *«Prune node»*, *«Run OSINT»*), його команда негайно отримує найвищий пріоритет!
-6. **`STOP_OR_SYNTHESIZE`**: Коли всі високопріоритетні гілки дійшли до `CEX_OFFRAMP`, `SANCTIONED_ENTITY`, `UNRESOLVED_MIXER` або досягнуто `max_hops`, **Grok Reasoning** формує фінальний аналіз із посиланнями `[EV-xx]`, а `Citation Verifier` валідує 100% посилань.
+5. **`HUMAN_INTERRUPT_CHECK`**: Після кожного кроку цикл перевіряє чергу команд від користувача (`POST /api/cases/{id}/steer`) та актуальний `RuntimePolicy` (`PATCH /api/runtime-policy`, гаряче перемикання без втрати контексту). Якщо слідчий клікнув вузол на графі (*«Deep-Dive»*, *«Prune node»*, *«Run OSINT»*), його команда негайно отримує найвищий пріоритет!
+6. **`STOP_OR_SYNTHESIZE`**: Коли всі високопріоритетні гілки дійшли до `CEX_OFFRAMP`, `SANCTIONED_ENTITY`, `UNRESOLVED_MIXER` або досягнуто `max_hops`, **Grok Reasoning** формує фінальний аналіз із посиланнями `[EV-xx]`, а `Citation Verifier` обробляє його згідно з політикою (`soft` за замовчуванням — підставляє перевірені факти й позначає розбіжності без падіння досьє; `strict` або `off` за потреби).
 
 ---
 
-### 4. Повний набір із 10 детермінованих форензик-тулів
+### 4. Повний набір форензик-тулів (10 детермінованих + прямі граф-тули в `hybrid`/`llm_direct`)
 
 | # | Назва тулу | Що робить під капотом | Джерела даних |
 | :--- | :--- | :--- | :--- |
@@ -141,8 +163,9 @@ Python зберігає напрямок, хеш, позицію переказ�
 | 6 | `score_mixer_exits(deposit_tx, pool)` | Для депозиту в Tornado Cash / міксер сканує виходи з того самого пулу у вікні `[+1m .. +48h]` і ранжує кандидатів за `Δt`, збігом `gasPrice/priorityFee`, релеєром, FIFO-індексом та повторним використанням адрес | Etherscan logs по контракту пулу + детермінований скорер |
 | 7 | `lookup_attribution(addresses)` | Миттєво тегує адреси (`Binance`, `Tornado Cash`, `OFAC Sanctioned`, `THORChain`, `Exploiter`) із точним зазначенням джерела | Локальна SQLite БД: **GraphSense TagPacks (YAML)** + **OFAC SDN** + **Etherscan Labels** |
 | 8 | `osint_investigate(query_or_addr)` | Шукає off-chain сліди адреси/кластера (X/Twitter, Chainabuse, новини про хаки, ENS, GitHub) | **Olostep API** (або **Apify**) — спонсорські кредити! |
-| 9 | `prune_or_tag_node(node_id, action)` | Позначає вузол як `CEX_SINK`, `DEX_ROUTER`, `NOISE` або `HIGH_PRIORITY` (може викликати як агент, так і людина кліком) | Локальний `EvidenceGraph` |
-| 10 | `compile_case_dossier(case_id)` | Збирає структуроване досьє + шаблон `CEX Freeze Request` + перевіряє всі `[EV-xx]` + додає Langfuse trace URL | `EvidenceGraph` + Grok Reasoning + `Citation Verifier` + Langfuse |
+| 9 | `prune_or_tag_node(node_id, action)` | Позначає вузол як `CEX_SINK`, `DEX_ROUTER`, `NOISE` або `HIGH_PRIORITY` (може викликати як агент, так і людина кліком; підпорядковується `auto_pruning`) | Локальний `EvidenceGraph` |
+| 10 | `compile_case_dossier(case_id)` | Збирає структуроване досьє + шаблон `CEX Freeze Request` + проганяє `Citation Verifier` у режимі `soft`/`strict`/`off` + додає Langfuse trace URL | `EvidenceGraph` + Grok Reasoning + `Citation Verifier` + Langfuse |
+| + | `llm_mutate_graph` (`upsert_node` / `upsert_edge` / `annotate_node`) | Активно в `hybrid` (дефолт) і `llm_direct`: дозволяє LLM напряму змінювати граф із записом `provenance="llm_direct"` і неблокуючим `verification_status` | Локальний `EvidenceGraph` + `RuntimePolicy` |
 
 ---
 
@@ -151,13 +174,15 @@ Python зберігає напрямок, хеш, позицію переказ�
 ```text
 ChainSnitch/
 ├── backend/
-│   ├── main.py                  # FastAPI + SSE (/stream) + Human Steer (/steer)
+│   ├── main.py                  # FastAPI + SSE (/stream) + Steer (/steer) + RuntimePolicy (/runtime-policy)
+│   ├── config/
+│   │   └── runtime_policy.py    # Hot-toggle перемикачі: hybrid/soft/on/advisory + альтернативи
 │   ├── harness/
 │   │   ├── base.py              # Інтерфейс AgentBrain (v1: APIHarnessBrain, v2: ExternalAgentBrain)
 │   │   ├── providers.py         # Model-agnostic LLMProvider (Grok default + OpenAI/Claude/Gemini/OpenRouter)
 │   │   ├── agent_loop.py        # State machine + Dual-Tier routing + Langfuse @observe
-│   │   ├── prompts.py           # System prompts + Evidence-ID constraints
-│   │   └── verifier.py          # Zero-hallucination citation checker
+│   │   ├── prompts.py           # System prompts + Evidence-ID & provenance guidance
+│   │   └── verifier.py          # Citation Verifier (soft default | strict | off) + advisory warnings
 │   ├── mcp_server.py            # [v2 planned] MCP-обгортка над forensics/ для Codex / Claude Code / Antigravity
 │   ├── forensics/
 │   │   ├── fetchers.py          # Etherscan V2, Routescan (AVAX), Mempool.space + SQLite cache

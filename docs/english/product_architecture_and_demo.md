@@ -1,7 +1,7 @@
 # ChainSnitch — User Journey, Under-the-Hood Architecture & Presentation Playbook
 
 > **Objective:** Build an ambitious, genuinely working winning version targeting BOTH **€1,500 SpaceXSI Best Overall AI Agent** AND **€500 Crypto Challenge (Crypto Club Vienna / Team1)**.
-> Not a "chatbot over Etherscan", but **"Cursor for Crypto Forensics"** — a spatial investigation canvas + deterministic forensics engine + zero-hallucination Grok Agent Harness.
+> Not a "chatbot over Etherscan", but **"Cursor for Crypto Forensics"** — a spatial investigation canvas + hybrid-first forensics engine with explicit data provenance + Grok Agent Harness with hot-togglable runtime guardrails.
 
 ---
 
@@ -97,7 +97,7 @@ One click on **"Export Case Dossier"** generates a clean preview + downloadable 
 
 ---
 
-### 2. Evidence and limits of inference
+### 2. Evidence, Limits of Inference & Runtime Guardrail Switches (`RuntimePolicy`)
 
 Python preserves direction, transaction hash, movement position and integer amounts in wei or satoshis. Every tracing edge retains its underlying transfer.
 
@@ -106,7 +106,28 @@ Python preserves direction, transaction hash, movement position and integer amou
 - `Attribution` requires a dated source. A transfer alone cannot establish ownership.
 - `VerifiedSwap` requires both matched legs and the specific BTC output.
 
-The model selects only `case_id`, `ev_id` and `kind`. Python rejects extra fields, an empty dossier, another case or a mismatched kind. The renderer in `backend/harness/verifier.py` supplies all text. Display heuristic ranks as `score 90/100`. Deferred allocation details are in the [README](../../README.md#known-limitations).
+#### Why Guardrails Are Hot-Togglable (Hybrid-First Architecture)
+The current `backend/harness/verifier.py` implements `strict` mode: the model selects only `case_id`, `ev_id` and `kind`, and **a single wrong ID breaks the entire dossier**. Similarly, rigid deterministic parsers can deadlock the agent on unfamiliar DeFi contracts or bridges where a frontier LLM reasons cleanly.
+
+Therefore, **`hybrid` is the primary architecture mode**, and every guardrail sits behind a central `RuntimePolicy` (`backend/config/runtime_policy.py`) switchable in 1 click via `.env`, `PATCH /api/runtime-policy`, or a hidden Dev Panel (`Cmd+Shift+D` / `?debug=1`):
+
+| Switch (`RuntimePolicy`) | Default | Alternatives | Behavior |
+| :--- | :--- | :--- | :--- |
+| **Graph Engine** (`graph_engine_mode`) | **`hybrid`** | `deterministic`, `llm_direct` | `hybrid` keeps deterministic tools **and** lets the LLM mutate the graph directly (`upsert_node`, `upsert_edge`, `annotate_node`); `deterministic` restricts writes to Python; `llm_direct` bypasses deterministic reasoning middleware. |
+| **Citation Verifier** (`citation_verifier_mode`) | **`soft`** | `strict`, `off` | `soft` hydrates valid `[EV-XX]` records and attaches non-blocking warnings to mismatches without failing the dossier; `strict` fails closed on any invalid ID (current `verifier.py`); `off` passes raw LLM output through. |
+| **Auto Pruning** (`auto_pruning`) | **`on`** | `off` | Halts expansion on verified CEX/DEX sinks; `off` lets the agent inspect past high-volume sinks. |
+| **Reasoning Validation** (`reasoning_validation`) | **`advisory`** | `blocking`, `off` | `advisory` emits structured Python warnings without blocking the agent; `blocking` rejects invalid steps; `off` bypasses validation. |
+
+#### 4 Core Guardrail Principles
+1. **Direct LLM Graph Writes:** In `hybrid` and `llm_direct`, the LLM can directly create/edit graph nodes, edges, and annotations without being blocked by hardcoded parsers.
+2. **Non-Blocking Python Warnings:** Under default modes (`soft` + `advisory`), Python surfaces errors and mismatches as warnings without halting the agent loop or breaking the dossier.
+3. **Hot-Toggle Without Context Loss:** Any middleware layer can be toggled on the fly via API or Dev Panel without resetting active investigation state, graph, or KV-cache (tool definitions remain registered; only runtime enforcement switches).
+4. **Preserve Provenance & Verification Status:** Every node, edge, hypothesis, and citation retains:
+   - `provenance`: `"deterministic_engine"` | `"llm_direct"` | `"human_steer"`
+   - `verification_status`: `"verified"` | `"advisory_warning"` | `"unverified"` | `"bypassed"`
+   - `warnings`: list of non-blocking Python warnings (if any).
+
+> **Empirical Validation:** We build these switches into the architecture now and use **ablation runs in `evals/run_evals.py`** on real cases to prove which guardrails justify their existence. Display heuristic ranks as `score 90/100`. Deferred allocation details are in the [README](../../README.md#known-limitations).
 
 ---
 
@@ -116,13 +137,13 @@ Each investigation executes as an async loop over a **Frontier Priority Queue**:
 1. **`INTAKE`**: Parse input (regex detects `tx_hash`, `EVM`, `BTC`, or Grok extracts entities from prose).
 2. **`SEED_INGEST`**: Fetch initial tx/wallet, run `lookup_attribution()`, stream initial node via SSE (`event: graph_patch`).
 3. **`PLAN_NEXT_STEP` (Grok Fast)**: Inspect compact `active_frontier` (unexpanded non-sink nodes with taint & tags) and invoke 1+ tools.
-4. **`EXECUTE_TOOLS` (Async Python)**: Run deterministic tools → append `EvidenceRecord`s → trigger **Auto-Sink Pruning** (halt automatically on `CEX_HOT_WALLET` / high-volume `DEX_POOL` sinks) → push incremental SSE patches (`step_log`, `graph_patch`, `hypothesis_added`).
-5. **`HUMAN_INTERRUPT_CHECK`**: Check `POST /api/cases/{id}/steer` queue after every step; investigator clicks immediately jump to top priority.
-6. **`STOP_OR_SYNTHESIZE`**: Once all priority branches hit `CEX_OFFRAMP`, `SANCTIONED_ENTITY`, `UNRESOLVED_MIXER`, or `max_hops`, **Grok Reasoning** synthesizes findings and `Citation Verifier` validates 100% of `[EV-xx]` citations.
+4. **`EXECUTE_TOOLS` (Async Python + RuntimePolicy)**: Run deterministic tools and (in `hybrid` / `llm_direct`) direct LLM graph mutations → record `provenance` and `verification_status` → attach non-blocking Python warnings under `reasoning_validation="advisory"` → trigger **Auto-Sink Pruning** when `auto_pruning="on"` → push incremental SSE patches (`step_log`, `graph_patch`, `hypothesis_added`).
+5. **`HUMAN_INTERRUPT_CHECK`**: Check `POST /api/cases/{id}/steer` and live `RuntimePolicy` (`PATCH /api/runtime-policy`, hot-togglable without context loss) after every step; investigator clicks immediately jump to top priority.
+6. **`STOP_OR_SYNTHESIZE`**: Once all priority branches hit `CEX_OFFRAMP`, `SANCTIONED_ENTITY`, `UNRESOLVED_MIXER`, or `max_hops`, **Grok Reasoning** synthesizes findings and `Citation Verifier` runs according to policy (`soft` default — hydrates valid `[EV-xx]` and warns on mismatches without breaking the dossier; `strict` or `off` on demand).
 
 ---
 
-### 4. The 10 Deterministic Forensic Tools
+### 4. Forensic Tools (10 Deterministic + Direct LLM Graph Tools in `hybrid`/`llm_direct`)
 
 | # | Tool Name | Under-the-Hood Logic | Data Sources |
 | :--- | :--- | :--- | :--- |
@@ -134,8 +155,9 @@ Each investigation executes as an async loop over a **Frontier Priority Queue**:
 | 6 | `score_mixer_exits(deposit_tx, pool)` | Scans Tornado Cash pool withdrawals in `[+1m .. +48h]` and ranks candidates by `Δt`, exact gas/priority fee match, relayer match, FIFO rank, and address reuse | Pool contract logs + deterministic scorer |
 | 7 | `lookup_attribution(addresses)` | Instant labeling (`Binance`, `Tornado Cash`, `OFAC`, `THORChain`, `Exploiter`) with provenance | Local SQLite: **GraphSense TagPacks (YAML)** + **OFAC SDN** + **Etherscan Labels** |
 | 8 | `osint_investigate(query_or_addr)` | Searches off-chain footprint (X/Twitter, Chainabuse, hack reports, ENS, GitHub) | **Olostep API** (or **Apify**) — sponsor credits! |
-| 9 | `prune_or_tag_node(node_id, action)` | Marks node as `CEX_SINK`, `DEX_ROUTER`, `NOISE`, or `HIGH_PRIORITY` (callable by agent or human click) | Local `EvidenceGraph` |
-| 10 | `compile_case_dossier(case_id)` | Compiles dossier + `CEX Freeze Request` + runs `Citation Verifier` + attaches Langfuse trace URL | `EvidenceGraph` + Grok Reasoning + Langfuse |
+| 9 | `prune_or_tag_node(node_id, action)` | Marks node as `CEX_SINK`, `DEX_ROUTER`, `NOISE`, or `HIGH_PRIORITY` (callable by agent or human click; respects `auto_pruning`) | Local `EvidenceGraph` |
+| 10 | `compile_case_dossier(case_id)` | Compiles dossier + `CEX Freeze Request` + runs `Citation Verifier` (`soft`/`strict`/`off`) + attaches Langfuse trace URL | `EvidenceGraph` + Grok Reasoning + Langfuse |
+| + | `llm_mutate_graph` (`upsert_node` / `upsert_edge` / `annotate_node`) | Active in `hybrid` (default) and `llm_direct`: lets the LLM directly mutate the graph with `provenance="llm_direct"` and non-blocking `verification_status` | Local `EvidenceGraph` + `RuntimePolicy` |
 
 ---
 

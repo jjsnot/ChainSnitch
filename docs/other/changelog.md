@@ -55,3 +55,11 @@
 - Перед зарахуванням у пізнішій позиції блоку `backend/forensics/routescan.py` звіряє активність отримувача. Два отримувачі мали нульовий баланс. Повторні 750 ETH дають гіпотезу змішування. Верифікатор показує попередній баланс. Відформатовано Python і оновлено модульні тести.
 - Виправлено Euler. Розділено валові рухи Stars Arena та Ronin, окремий підтверджений ETH/BTC swap і непідтверджений зв’язок у справі THORChain. Контроль Binance перевіряє лише атрибуцію. Platypus поки поза активним набором.
 - Перевірка — пройдено 35 офлайн-тестів на Python 3.12, Ruff, перевірки JS обох дошок і локальних посилань. Живі запити балансів Routescan збіглися з replay для трьох переказів. LLM і SSE не запускалися.
+
+### Етап 8 — Hybrid-First архітектура та гарячі перемикачі прослойок (`RuntimePolicy`) · 2026-12-18
+- **Що зроблено:**
+  - Зафіксовано в архітектурі 4 гарячі перемикачі `RuntimePolicy` (`backend/config/runtime_policy.py`) з основним гібридним профілем за замовчуванням: **Graph Engine** (`hybrid` default | `deterministic`, `llm_direct`), **Citation Verifier** (`soft` default | `strict`, `off`), **Auto Pruning** (`on` default | `off`), **Reasoning Validation** (`advisory` default | `blocking`, `off`).
+  - Зафіксовано 4 ключові принципи: (1) LLM може напряму змінювати граф, (2) Python попереджає про помилки без блокування агента або падіння всього досьє (ураховано поведінку поточного `strict` у `backend/harness/verifier.py`, де один невалідний ID ламає все досьє), (3) будь-яку прослойку можна вимкнути на льоту (`PATCH /api/runtime-policy` / прихована Dev-панель) без втрати контексту, (4) кожен запис зберігає `provenance` та `verification_status`.
+  - Додано в `docs/other/testing_and_evals.md` (+ EN) матрицю **Guardrail Ablation** в `evals/run_evals.py` (`hybrid+soft+on+advisory` vs `deterministic+strict+on+blocking` vs `llm_direct+off+off+off`), щоб емпірично перевіряти, які прослойки виправдовують своє існування.
+  - Оновлено `agent.md`, `README.md`, `docs/other/{product_architecture_and_demo,testing_and_evals,chain_snitch_playbook}.md`, дзеркала в `docs/english/` та обидві інтерактивні дошки (`architecture_board.html`).
+- **Верифікація:** перевірено синтаксис JS обох HTML-дошок (`node --check`), пройдено офлайн-тести (`python3 -m pytest -q`) і перевірено локальні Markdown-посилання.

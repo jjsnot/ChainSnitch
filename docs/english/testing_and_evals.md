@@ -23,9 +23,15 @@ Check the opening balance before credit. Later positions require a single plain 
 
 The requirements below are future work. Replay does not count towards `pass^k`. See [README](../../README.md#known-limitations) for allocation limits.
 
-- Integer wei/sat, wrong direction or amount, foreign case, wrong kind and empty reports already have tests.
+- Integer wei/sat, wrong direction or amount, foreign case, wrong kind and empty reports already have tests (current `backend/harness/verifier.py` implements `strict` mode, where a single bad ID breaks the entire dossier).
+- **`RuntimePolicy` & Non-Blocking Guardrail Tests (`tests/unit/test_runtime_policy.py`):**
+  - **Graph Engine (`hybrid` default | `deterministic` | `llm_direct`):** verifies direct LLM graph mutations in `hybrid`/`llm_direct` preserve `provenance` (`deterministic_engine` / `llm_direct` / `human_steer`) and `verification_status`.
+  - **Citation Verifier (`soft` default | `strict` | `off`):** verifies `soft` never breaks the whole dossier over 1 invalid ID (hydrates valid `[EV-XX]`, marks the mismatch `unverified` with a warning); `strict` fails closed; `off` passes raw output through.
+  - **Reasoning Validation (`advisory` default | `blocking` | `off`):** verifies `advisory` emits Python warnings without halting the agent loop.
+  - **Auto Pruning (`on` default | `off`):** verifies `off` allows traversal past high-volume sinks.
+  - **Hot-Toggle Without Context Loss:** verifies `PATCH /api/runtime-policy` switches guardrails live without resetting graph state, chat history, or provenance metadata.
 - Future mixer scoring needs negative controls and abstention. Display `score 90/100`.
-- A verified exchange label may halt traversal. A processing cap alone cannot establish ownership.
+- A verified exchange label halts traversal when `auto_pruning="on"`. A processing cap alone cannot establish ownership.
 
 - **Agent Harness Invariants (`test_harness_invariants.py`):**
    - **Loop & Budget Guard:** enforces `max_steps`, token/timeout caps, and duplicate tool-call loop detection.
@@ -36,17 +42,23 @@ The requirements below are future work. Replay does not count towards `pass^k`. 
      - Test verifies untrusted on-chain/Olostep strings never alter risk flags, never inject SQL/URLs, and never trigger unauthorized tool calls.
 
 ### Layer 3 — FastAPI, SSE & Spatial Steering Contract Tests (`tests/api/`)
-- Verifies `POST /api/cases`, SSE event schema (`step_log`, `graph_patch`, `hypothesis_added` — all carrying `actor_id` for v2 multi-agent), `POST /steer` priority preemption, and `GET /dossier` with case-scoped typed evidence.
+- Verifies `POST /api/cases`, SSE event schema (`step_log`, `graph_patch`, `hypothesis_added` — all carrying `actor_id`, `provenance`, and `verification_status`), `POST /steer` priority preemption, `PATCH /api/runtime-policy` live hot-toggle without context loss, and `GET /dossier` honoring the active `Citation Verifier` mode (`soft` default).
 
-## PART 3: Agent Evals (`pass^k`) & Failure Attribution
+## PART 3: Agent Evals (`pass^k`), Guardrail Ablation & Failure Attribution
 
 Run `evals/run_evals.py` against eligible live cases using live Grok API (or compare any model via `LLMProvider`):
 
-1. **Grader Priority:**
-   - **Deterministic Code Graders (80% weight):** `zero_hallucinations == True`, `must_find_entities` present in graph, `must_cross_chains` verified on the positive swap only, `forbidden_sink_expansion == False`, `steps <= 12`, `repeated_tool_calls == 0`, `latency <= 45s`.
-   - **Retrieval vs. Reasoning Split:** Separate API/TagPack misses (fix Python tool/DB) from LLM routing/synthesis misses (fix ACI tool description/prompt).
+1. **Guardrail Ablation Matrix (Empirically Testing Which Layers Justify Existing):**
+   Run identical cases across 3 `RuntimePolicy` profiles:
+   - **Default Hybrid (`hybrid` + `soft` + `on` + `advisory`)** — primary mode (direct LLM graph edits + non-blocking Python warnings).
+   - **Strict Deterministic (`deterministic` + `strict` + `on` + `blocking`)** — maximally rigid middleware.
+   - **Unconstrained (`llm_direct` + `off` + `off` + `off`)** — full guardrail bypass.
+   Compare completion rate (false-block rate), factual accuracy / zero unflagged hallucinations, warning signal-to-noise ratio, and step/latency budgets to decide which guardrails earn their keep.
+2. **Grader Priority:**
+   - **Deterministic Code Graders (80% weight):** `provenance_integrity == True` (all nodes/edges/citations accurately record `provenance` and `verification_status`; 0 invalid IDs in `strict`, 0 unflagged fabrications in `soft`), `must_find_entities` present in graph, `must_cross_chains` verified on the positive swap only, `forbidden_sink_expansion == False` (when `auto_pruning="on"`), `steps <= 12`, `repeated_tool_calls == 0`, `latency <= 45s`.
+   - **Retrieval vs. Guardrail False-Block vs. Reasoning Split:** Separate API/TagPack misses (fix Python tool/DB), false blocks from overly rigid middleware (relax or disable the `RuntimePolicy` switch), and LLM routing/synthesis misses (fix ACI tool description/prompt).
    - **Calibrated LLM-as-a-Judge:** Scores dossier clarity and CEX Freeze Request quality (1–5 rubric).
-2. **`pass^k` Reliability Gate:**
+3. **`pass^k` Reliability Gate:**
    - All eligible live cases: **`pass^3`** (3/3 consecutive passes).
    - **Hero Demo Case:** **`pass^5`** (5/5 consecutive passes with `0` hallucinations and `<45s` latency) + Langfuse trace verified.
 

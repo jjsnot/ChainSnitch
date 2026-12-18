@@ -77,7 +77,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 ### 3 Sharp Differentiation Angles (Answering "How Are You Better Than TRM / trace.ai?")
 1. **Sovereignty & Auditability Over $100k Black Boxes (B2G / European Agencies):** Chainalysis and TRM are closed US cloud black boxes. European courts and national agencies face strict *data sovereignty* (cannot upload sensitive investigations to a third-party SaaS) and *explainability* requirements (algorithms and attribution sources must be auditable). ChainSnitch is an **open-source, self-hostable agentic layer built on GraphSense TagPacks and deterministic heuristics**.
 2. **Interactive Human-in-the-Loop Harness ("Cursor for Forensics") vs. "One-Button Report" (`trace.ai`):** Static report generators break down on ambiguous forks (mixers, exchanges, bridges). ChainSnitch streams a live spatial graph, surfaces hypotheses with heuristic scores, and lets the human investigator click any node to steer the agent (*spatial steering*).
-3. **Zero-Hallucination Evidence Graph:** Every claim in the graph and exported dossier is structurally bound to a verified `evidence_id` (tx hash, block number, exact amount).
+3. **Hybrid Evidence Graph with Explicit Provenance & Hot-Toggle Guardrails:** Primary `hybrid` mode pairs the deterministic Python evidence engine (exact tx hashes, blocks, integer wei/sat) with direct LLM graph mutations and non-blocking Python warnings (`soft` verifier + `advisory` validation). Every node, edge, and citation preserves `provenance` and `verification_status`, and any guardrail (`Graph Engine`, `Citation Verifier`, `Auto Pruning`, `Reasoning Validation`) can be toggled on the fly without losing context.
 
 ---
 
@@ -163,7 +163,7 @@ SpaceXSI judges will ask: *"Why not just attach Etherscan MCP to Claude Code or 
 
 | Generic Coding Agent (Claude Code / Codex) | **ChainSnitch (Forensic Agent Harness + GUI)** |
 | :--- | :--- |
-| **1. Hallucinated hashes & links.** One fabricated tx invalidates an investigation. | **Deterministic Evidence Graph (Zero-Hallucination):** The LLM cannot invent facts; every node/edge comes from deterministic tools with a verified `evidence_id` (tx hash, block, amount). |
+| **1. Hallucinated hashes without provenance (or brittle middleware deadlocks).** Fabricated facts ruin a case, while rigid verifiers falsely block valid investigations. | **Hybrid Evidence Graph + Provenance & Hot-Toggle Guardrails:** Python mints verified `evidence_id` records (tx hash, block, integer wei/sat), while the LLM can mutate the graph directly (`hybrid` default) and Python emits non-blocking warnings (`soft` / `advisory`). Every item records `provenance` and `verification_status`, with 1-click switching to `strict` or `off`. |
 | **2. Context window explosion.** Exchange/pool wallets have 50,000+ txs; raw JSON blows up context and tokens. | **Semantic Compression & Sink Pruning:** Tool layer collapses DeFi/bridges into *Semantic Units* (AMLGuard-style) and automatically halts traversal at CEX/DEX liquidity sinks. |
 | **3. Linear terminal chat.** Impossible to reason about 30 branching wallets across 3 blockchains in markdown. | **Live Spatial Investigation Graph (GUI):** Real-time interactive graph (React Flow / Cytoscape) renders flows, chains, timelines, and risk badges as the agent works. |
 | **4. No forensic primitives.** Generic agents don't compute FIFO taint or mixer/bridge correlations. | **Built-in Deterministic Forensic Tools:** `trace_taint(fifo/haircut)`, `resolve_crosschain_bridge()`, `score_mixer_candidates(timing+gas+fifo)`, `match_tagpacks_ofac()`, `osint_enrich()`. |
@@ -174,13 +174,13 @@ SpaceXSI judges will ask: *"Why not just attach Etherscan MCP to Claude Code or 
 ```mermaid
 flowchart LR
     U["Investigator (Human-in-the-Loop GUI)"] <-->|"Spatial Steering + Live Graph Stream"| H["Agent Harness (Grok API + State Machine)"]
-    H -->|"Structured Tool Calls"| T["Deterministic Forensics Engine"]
+    H -->|"Structured Tool Calls + Direct Graph Ops (hybrid)"| T["Forensics Engine + RuntimePolicy (hybrid/soft/advisory)"]
     T --> D1["Multi-Chain Fetchers (ETH / AVAX / BTC)"]
     T --> D2["Cross-Chain Resolvers (THORChain Midgard / Wormhole / LayerZero)"]
     T --> D3["Heuristics (Taint, Peel Chains, Mixer Timing/Gas)"]
     T --> D4["Local Attribution DB (GraphSense TagPacks + OFAC + Labels)"]
     T --> D5["Off-Chain OSINT (Olostep / Apify)"]
-    T -->|"Verified Nodes & Edges Only"| G[("Evidence Graph Store + Langfuse Audit")]
+    T -->|"Provenance + Verification Status"| G[("Evidence Graph Store + Langfuse Audit")]
     G -->|"Live SSE Updates + Court-Ready Dossier"| U
 ```
 

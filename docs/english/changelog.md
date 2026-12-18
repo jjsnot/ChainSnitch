@@ -55,3 +55,11 @@
 - Checked same-block activity before trusting later direct credits in `backend/forensics/routescan.py`. The two recipients opened at zero. A later receipt of 750 ETH is mixed. The verifier shows the opening balance. Normalized Python formatting and updated unit tests.
 - Corrected Euler. Separated Stars Arena and Ronin gross transfers, a successful independent ETH/BTC swap and an unresolved THORChain incident. The Binance control tests attribution only. Platypus remains outside the active set.
 - Verification — 35 offline tests on Python 3.12, Ruff, both board scripts and local Markdown links passed. Live Routescan opening balances matched replay for all three demo transfers. No live LLM or SSE evaluation.
+
+### Stage 8 — Hybrid-First Architecture & Hot-Togglable RuntimePolicy Guardrails · 2026-12-18
+- **Changes:**
+  - Defined 4 hot-togglable `RuntimePolicy` switches (`backend/config/runtime_policy.py`) with hybrid-first defaults: **Graph Engine** (`hybrid` default | `deterministic`, `llm_direct`), **Citation Verifier** (`soft` default | `strict`, `off`), **Auto Pruning** (`on` default | `off`), and **Reasoning Validation** (`advisory` default | `blocking`, `off`).
+  - Codified 4 core principles: (1) direct LLM graph mutations are allowed, (2) Python emits non-blocking warnings without stalling the agent or breaking the whole dossier (addressing the current `strict` behavior in `backend/harness/verifier.py`, where a single invalid ID breaks the entire dossier), (3) any guardrail layer can be toggled on the fly (`PATCH /api/runtime-policy` / hidden Dev Panel) without losing context, and (4) every item preserves `provenance` and `verification_status`.
+  - Added a **Guardrail Ablation Matrix** to `docs/other/testing_and_evals.md` and `docs/english/testing_and_evals.md` so `evals/run_evals.py` empirically determines which guardrails justify their existence (`hybrid+soft+on+advisory` vs `deterministic+strict+on+blocking` vs `llm_direct+off+off+off`).
+  - Updated `agent.md`, `README.md`, `docs/other/{product_architecture_and_demo,testing_and_evals,chain_snitch_playbook}.md`, `docs/english/` mirrors, and both `architecture_board.html` boards.
+- **Verification:** Verified JS syntax on both HTML boards (`node --check`), ran offline test suite (`python3 -m pytest -q`), and verified local Markdown links.
