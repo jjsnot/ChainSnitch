@@ -64,7 +64,7 @@
         </fieldset>
 
         <div class="nc-group">
-          <label class="nc-label" for="tx"><span class="nc-step">02</span>Seed transaction</label>
+          <label class="nc-label" for="tx"><span class="nc-step">02</span>Transaction hash or wallet address</label>
           <div class="field nc-tx" data-tx-field>
             <input id="tx" name="tx_hash" type="text" inputmode="text"
                    autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -79,7 +79,7 @@
           <label class="nc-label" for="goal"><span class="nc-step">03</span>What should Grok find? <span class="nc-optional">optional</span></label>
           <div class="field nc-goal">
             <textarea id="goal" name="goal" rows="2" maxlength="500"
-                      placeholder="Follow the funds from this transaction and tell me where they went."></textarea>
+                      placeholder="Follow the funds from this starting point and tell me where they went."></textarea>
           </div>
           <div class="nc-ideas" aria-label="Goal ideas">
             <button type="button" class="idea">Where did the money go?</button>
@@ -89,6 +89,7 @@
         </div>
 
         <div class="actions nc-actions">
+          <p class="nc-hint">Cases and reports are visible to everyone on this server.</p>
           <button type="submit" class="ok">
             <span class="ok__label">Start investigation</span>
             <span class="ok__arrow" aria-hidden="true">→</span>

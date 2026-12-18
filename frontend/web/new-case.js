@@ -1,5 +1,5 @@
 // @ts-check
-// New case: pick a network, give a seed transaction and a goal, then
+// New case: pick a network, give a transaction or address and a goal, then
 // POST /api/cases and open the workspace at /cases/{case_id}.
 import { caseApi } from "/src/api.ts";
 import { boostOn, pulseFrom } from "/raster.js";
@@ -7,6 +7,7 @@ import { boostOn, pulseFrom } from "/raster.js";
 /** @typedef {import("/src/contract.ts").CreateCase} CreateCase */
 
 const api = caseApi();
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX = /^0x[0-9a-fA-F]{64}$/;
 const CASES_KEY = "chainsnitch.cases";
 
@@ -52,13 +53,13 @@ function hush() {
 
 function checkTx(/** @type {boolean} */ strict) {
   const value = tx.value.trim();
-  const valid = TX.test(value);
+  const valid = TX.test(value) || ADDRESS.test(value);
   txField.classList.toggle("is-valid", valid);
   if (valid) {
     txHint.textContent = ""; // the check mark in the field says it
     txHint.className = "nc-hint";
   } else if (strict || value.length >= 66) {
-    txHint.textContent = !value ? "Paste the transaction to start from." : "That is not a transaction hash: 0x and 64 hex characters.";
+    txHint.textContent = !value ? "Paste a transaction hash or wallet address." : "Use 0x followed by 40 hex characters for an address or 64 for a transaction.";
     txHint.className = "nc-hint is-error";
   } else {
     txHint.textContent = TX_HINT;
@@ -219,7 +220,7 @@ function remember(/** @type {string} */ case_id, /** @type {CreateCase} */ input
   try {
     const list = JSON.parse(localStorage.getItem(CASES_KEY) || "[]");
     const summary = {
-      case_id, chain: input.chain, tx_hash: input.tx_hash, goal: input.goal ?? "",
+      case_id, chain: input.chain, tx_hash: input.tx_hash, address: input.address, goal: input.goal ?? "",
       status: "running", created_at: new Date().toISOString(), nodes: 0, evidence: 0,
     };
     localStorage.setItem(CASES_KEY, JSON.stringify([summary, ...list.filter((/** @type {any} */ c) => c.case_id !== case_id)]));
@@ -246,7 +247,7 @@ form.addEventListener("submit", async e => {
   if (!checkTx(true)) {
     form.classList.add("is-error");
     txField.classList.add("is-bad");
-    say("Add a valid seed transaction", "error");
+    say("Check the transaction hash or wallet address", "error");
     tx.focus();
     return;
   }
@@ -263,8 +264,11 @@ form.addEventListener("submit", async e => {
     return;
   }
 
+  const seed = tx.value.trim();
   /** @type {CreateCase} */
-  const input = { chain: chain(), tx_hash: tx.value.trim() };
+  const input = { chain: chain() };
+  if (ADDRESS.test(seed)) input.address = seed;
+  else input.tx_hash = seed;
   const text = goal.value.trim();
   if (text) input.goal = text;
   // Only the dev replay server reads "replay"; the real backend ignores unknown fields.
