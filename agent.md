@@ -8,6 +8,13 @@
 - `docs/other/chain_snitch_playbook.md` — Hackathon intel (Grok Build Hackathon Vienna), sponsor angles, competitor landscape, academic papers, 10-step plan.
 - `docs/other/product_architecture_and_demo.md` — End-to-end User UX, under-the-hood technical architecture, 10 deterministic forensic tools, 6-hour build plan, 3 demo variants.
 - `docs/other/architecture_board.html` — Interactive Miro-style architecture board (English mirror at `docs/english/architecture_board.html`).
+- `docs/other/testing_and_evals.md` — Code testing pyramid (`pytest` + Record-Replay), 5 real on-chain Ground-Truth benchmark cases, `pass^k` evals, and pre-demo smoke test.
+- `docs/other/changelog.md` — Detailed stage-by-stage project changelog (English mirror at `docs/english/changelog.md`).
+- `docs/other/ai-agent-engineering-standard.md` — Team production AI agent engineering standard (KV-cache, fail-closed validation, Lethal Trifecta, `pass^k` evals).
+
+## Git & Changelog Workflow (Mandatory)
+1. **Commit Every Stage:** Every completed milestone / stage (feature module, architecture update, test suite, bugfix batch) MUST be committed as a clean, atomic `git commit` with a descriptive message. Do not batch multiple unrelated stages into one giant commit.
+2. **Maintain Detailed Changelog:** Before committing each stage, append a detailed entry (what changed, key engineering decisions, files touched, verification results) to `docs/other/changelog.md` and mirror it in `docs/english/changelog.md`.
 
 ## Core Architectural Rules
 1. **Zero-Hallucination Evidence Graph:** Only the deterministic Python Forensics Engine may write/mutate nodes, edges, and `EvidenceRecord`s (`EV-XX`) in SQLite (`EvidenceGraph`). The LLM never writes raw hashes or amounts directly — it cites `[EV-XX]`, which `Citation Verifier` validates.

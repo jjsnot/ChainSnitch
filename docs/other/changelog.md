@@ -1,0 +1,46 @@
+# ChainSnitch — Детальний журнал змін (Changelog)
+
+> **Правило ведення:** Після кожного завершеного етапу розробки або документації необхідно:
+> 1. Додати детальний запис у цей файл (`docs/other/changelog.md`) та синхронізувати дзеркало (`docs/english/changelog.md`).
+> 2. Зробити окремий атомарний `git commit` із зрозумілим описом етапу.
+>
+> Формат запису: дата/час, етап, що саме зроблено, ключові рішення/файли, статус верифікації.
+
+---
+
+## 2026-12-18
+
+### Етап 5 — Стратегія тестування, реальні форензик-бенчмарки та правила комітів/логів
+- **Що зроблено:**
+  - Створено повну стратегію тестування коду та агентних evals (`docs/other/testing_and_evals.md` + EN-дзеркало `docs/english/testing_and_evals.md`), узгоджену з `docs/other/ai-agent-engineering-standard.md`.
+  - Описано 3-рівневу піраміду `pytest` (unit-тести taint/mixer/Citation Verifier/sink pruning/KV-cache/on-chain prompt injection → offline Record-Replay фікстури → FastAPI/SSE/Steer контрактні тести).
+  - Підібрано й верифіковано 5 реальних публічних ончейн-кейсів із Ground Truth: *Platypus Finance / Stars Arena* (Avalanche C-Chain для Team1), *THORChain Cross-Chain Exploit* (ETH ↔ BTC), *Ronin Bridge / Lazarus* (OFAC + Tornado Cash), *Euler Finance Exploiter 2* (DeFi fan-out) та *Negative Control* (Binance Hot Wallet + чесний гаманець).
+  - Визначено метрику надійності `pass^k` (`pass^3` для всіх кейсів, `pass^5` для Hero Demo Case) та 15-секундний `scripts/smoke_demo.py` перед журі.
+  - Додано картку `testing_and_evals.md` у фрейм `05 Live .md Docs` на обох Miro-бордах (`docs/other/architecture_board.html`, `docs/english/architecture_board.html`).
+  - Створено цей журнал змін (`docs/other/changelog.md` + `docs/english/changelog.md`) і прописано в `agent.md` обов'язкове правило комітити кожен етап та вести детальний changelog.
+- **Верифікація:** перевірено синтаксис JS обох HTML-бордів (`node --check` = 0), перевірено валідність довжин усіх EVM/BTC адрес.
+
+### Етап 4 — Робоча архітектура, User Flow ↔ Under-the-Hood, Miro-борд та v2-готовність
+- **Що зроблено:**
+  - Написано детальну специфікацію продукту у 2 частинах (від лиця юзера + під капотом) + 3 варіанти 2-хвилинного живого демо (`docs/other/product_architecture_and_demo.md` та `docs/english/product_architecture_and_demo.md`).
+  - Закладено 10 детермінованих форензик-тулів, Zero-Hallucination `EvidenceGraph` (SQLite WAL + read-through `api_cache`), `Citation Verifier` і `Langfuse` audit trail.
+  - Додано модель-агностичний шар `LLMProvider` (дефолт Grok API + підтримка OpenAI/Claude/Gemini/OpenRouter/Ollama) та v2-готовність під зовнішні агентні рантайми (`Codex`, `Claude Code`, `Antigravity` через MCP) і мультиагентність (`Coordinator + ChainTracer/BridgeMixer/OSINT/Skeptic` через `actor_id` у SSE/`GraphPatch`).
+  - Створено мінімалістичний інтерактивний Miro-борд архітектури в 1 HTML-файлі з плавним зумом, перетягуванням карток і живим підтягуванням `.md` файлів, продубльовано у `docs/other/architecture_board.html` та `docs/english/architecture_board.html`.
+  - Створено `agent.md` із фіксацією `docs/other/` як актуального джерела істини.
+- **Коміти:** `3f64c6b`
+
+### Етап 3 — Інженерний стандарт AI-агентів
+- **Що зроблено:**
+  - Додано `docs/other/ai-agent-engineering-standard.md` (інваріанти execution loop, ACI, KV-cache, Lethal Trifecta, observability, `pass^k` evals).
+- **Коміти:** `93c44ae`
+
+### Етап 2 — Дослідження хакатону, індустрії крипто-форензики та стратегічний плейбук
+- **Що зроблено:**
+  - Проведено повну розвідку **Grok Build Hackathon Vienna** (`luma.com/spacexai-vienna`): таймлайн (6 годин білду), правило «No pitch decks», призи (€1,500 SpaceXSI + €500 Crypto Club Vienna & Team1), спонсорські козирі (Team1 = Avalanche, Routescan/AvaCloud замість Etherscan V2 для AVAX, GraphSense TagPacks під віденський ABC Research, Olostep/Apify, Langfuse).
+  - Проаналізовано ринок і конкурентів (Chainalysis Agents, TRM Ardence, Elliptic Copilot, BlockSec `trace.ai`, AMLBot, GraphSense) та ключові наукові роботи (`RISKTAGGER`, `AMLGuard`, `ABCTracer`, Tornado Cash heuristics).
+  - Зібрано стратегічний плейбук із 10-кроковим планом та готовими промптами у `docs/other/chain_snitch_playbook.md` і `docs/english/chain_snitch_playbook.md`.
+- **Коміти:** `716cea5`
+
+### Етап 1 — Ініціалізація репозиторію
+- **Що зроблено:** створено базовий репозиторій `ChainSnitch` (`README.md`).
+- **Коміти:** `f91cffb`
