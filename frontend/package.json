@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": ">=24.2" },
   "scripts": {
+    "dev": "node dev/serve.ts",
     "replay": "node dev/replay.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"

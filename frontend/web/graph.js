@@ -13,6 +13,14 @@ const ROW_GAP = 120;   // between hops (vertical)
 const SIB_GAP = 44;    // between wallets at the same hop
 const CHAINS = { 1: "ETH", 43114: "AVAX" };
 
+// Each edge fades in from its source and brightens toward its target.
+const EDGE_COLORS = {
+  fact: ["rgb(111 151 255 / 0.3)", "#cddbff"],
+  hypothesis: ["rgb(195 169 255 / 0.28)", "#dccdff"],
+  nosource: ["#5d6273", "#7a8091"],
+};
+let gradSeq = 0;
+
 export const short = (/** @type {string} */ a) => a && a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 
 /**
@@ -38,7 +46,8 @@ export class GraphView {
     this.svg = /** @type {SVGSVGElement} */ (root.querySelector("[data-graph-edges]"));
     this.empty = /** @type {HTMLElement} */ (root.querySelector("[data-graph-empty]"));
     /** @type {Map<string, HTMLElement>} */ this.nodeEls = new Map();
-    /** @type {Map<string, {path: SVGPathElement, hit: SVGPathElement, label: HTMLElement}>} */ this.edgeEls = new Map();
+    /** @type {Map<string, {path: SVGPathElement, flow: SVGPathElement, hit: SVGPathElement, grad: SVGLinearGradientElement, label: HTMLElement}>} */ this.edgeEls = new Map();
+    this.defs = /** @type {SVGDefsElement} */ (this.svg.querySelector("defs"));
     /** @type {Map<string, {x: number, y: number}>} */ this.pos = new Map();
     /** @type {GraphNode[]} */ this.nodes = [];
     /** @type {GraphEdge[]} */ this.edges = [];
@@ -121,7 +130,10 @@ export class GraphView {
 
     const edgeIds = new Set(edges.map(e => e.id));
     for (const [id, els] of this.edgeEls) {
-      if (!edgeIds.has(id)) { els.path.remove(); els.hit.remove(); els.label.remove(); this.edgeEls.delete(id); }
+      if (!edgeIds.has(id)) {
+        for (const el of [els.path, els.flow, els.hit, els.grad, els.label]) el.remove();
+        this.edgeEls.delete(id);
+      }
     }
     this.renderEdges();
     this.placeToolbar();
@@ -192,7 +204,7 @@ export class GraphView {
         const c2 = forward ? [x2 + bend, y2 - dy] : [x2 + out, y2];
         const d = `M${x1} ${y1} C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${x2} ${y2}`;
         const mid = bezier(0.5, [x1, y1], c1, c2, [x2, y2]);
-        this.renderEdge(e, d, mid);
+        this.renderEdge(e, d, mid, [x1, y1, x2, y2]);
       });
     }
   }
@@ -201,12 +213,19 @@ export class GraphView {
    * @param {GraphEdge} e
    * @param {string} d
    * @param {number[]} mid
+   * @param {number[]} ends  x1, y1, x2, y2 for the gradient
    */
-  renderEdge(e, d, mid) {
+  renderEdge(e, d, mid, ends) {
     let els = this.edgeEls.get(e.id);
     if (!els) {
       const path = document.createElementNS(SVG, "path");
+      const flow = document.createElementNS(SVG, "path");
       const hit = document.createElementNS(SVG, "path");
+      const grad = /** @type {SVGLinearGradientElement} */ (document.createElementNS(SVG, "linearGradient"));
+      grad.id = `edge-grad-${++gradSeq}`;
+      grad.setAttribute("gradientUnits", "userSpaceOnUse");
+      grad.innerHTML = `<stop offset="0"/><stop offset="1"/>`;
+      this.defs.append(grad);
       hit.setAttribute("class", "gedge-hit");
       const label = document.createElement("button");
       label.type = "button";
@@ -217,27 +236,39 @@ export class GraphView {
         if (edge) this.on.tip(edgeTip(edge), ev.clientX, ev.clientY);
         this.svg.classList.add("has-hover");
         path.classList.add("is-hover");
+        flow.classList.add("is-hover");
       };
-      const leave = () => { this.on.tip(null); this.svg.classList.remove("has-hover"); path.classList.remove("is-hover"); };
+      const leave = () => {
+        this.on.tip(null);
+        this.svg.classList.remove("has-hover");
+        path.classList.remove("is-hover");
+        flow.classList.remove("is-hover");
+      };
       for (const el of [hit, label]) {
         el.addEventListener("click", select);
         el.addEventListener("pointerenter", /** @type {any} */ (enter));
         el.addEventListener("pointermove", /** @type {any} */ (ev => this.on.tip("", ev.clientX, ev.clientY)));
         el.addEventListener("pointerleave", leave);
       }
-      this.svg.append(path, hit);
+      this.svg.append(path, flow, hit);
       this.world.append(label);
-      els = { path, hit, label };
+      els = { path, flow, hit, grad, label };
       this.edgeEls.set(e.id, els);
       path.classList.add("is-drawing");
       path.addEventListener("animationend", () => path.classList.remove("is-drawing"), { once: true });
     }
     const style = e.ev_ids.length === 0 ? "nosource" : e.kind;
     const selected = this.selected?.kind === "edge" && this.selected.id === e.id;
-    els.path.setAttribute("d", d);
-    els.hit.setAttribute("d", d);
+    const [from, to] = EDGE_COLORS[style] ?? EDGE_COLORS.fact;
+    const [gx1, gy1, gx2, gy2] = ends;
+    Object.entries({ x1: gx1, y1: gy1, x2: gx2, y2: gy2 }).forEach(([k, v]) => els.grad.setAttribute(k, String(v)));
+    els.grad.children[0].setAttribute("stop-color", from);
+    els.grad.children[1].setAttribute("stop-color", to);
+    for (const el of [els.path, els.flow, els.hit]) el.setAttribute("d", d);
     els.path.setAttribute("class", `gedge gedge--${style}${selected ? " is-selected" : ""}${els.path.classList.contains("is-drawing") ? " is-drawing" : ""}`);
+    els.path.style.stroke = `url(#${els.grad.id})`;
     els.path.setAttribute("marker-end", `url(#arrow-${style})`);
+    els.flow.setAttribute("class", `gedge-flow gedge-flow--${style}${els.flow.classList.contains("is-hover") ? " is-hover" : ""}`);
     els.label.dataset.style = style;
     els.label.classList.toggle("is-selected", selected);
     els.label.innerHTML = `${esc(e.amount)}${e.reason ? `<span class="gedge-label__reason">${esc(e.reason)}</span>` : ""}`;

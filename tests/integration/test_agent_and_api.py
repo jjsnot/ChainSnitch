@@ -508,6 +508,88 @@ async def test_loop_detection_guards_repeated_identical_tool_calls(tmp_path: Pat
         await manager.aclose()
 
 
+async def test_per_case_xai_key_header_reaches_only_that_case(tmp_path: Path):
+    settings = _build_test_settings(tmp_path)
+    ronin_tx = cases("native")["hero"]["tx_hash"]
+    seen_keys: list[str] = []
+
+    def factory(case_settings: Settings, _prompt: str) -> ScriptedSession:
+        seen_keys.append(case_settings.xai_api_key)
+        return ScriptedSession([ModelTurn(text="## Facts\n- Seed only [EV-01].")])
+
+    async with httpx.AsyncClient(transport=_fixture_transport()) as raw_http:
+        cached_http = CachedHttpClient(settings.cache_dir, client=raw_http)
+        manager = CaseManager(settings, http=cached_http, session_factory=factory)
+        app = create_app(settings, manager=manager)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            body = {"chain": 1, "tx_hash": ronin_tx}
+            with_key = (await client.post("/api/cases", json=body, headers={"X-XAI-Key": " xai-from-the-ui "})).json()["case_id"]
+            await manager.tasks[with_key]
+            without = (await client.post("/api/cases", json=body)).json()["case_id"]
+            await manager.tasks[without]
+        await manager.aclose()
+
+    assert seen_keys == ["xai-from-the-ui", "test-key"]
+    assert settings.xai_api_key == "test-key"
+    for path in settings.cases_dir.glob("*.jsonl"):
+        assert "xai-from-the-ui" not in path.read_text(encoding="utf-8")
+
+
+async def test_update_graph_drops_fields_that_belong_to_other_ops(tmp_path: Path):
+    # Grok sees one flat schema for all graph ops and sometimes mixes them:
+    # "from"/"to"/"node_id" on a link, "id" on a node. The call must still apply.
+    settings = _build_test_settings(tmp_path)
+    ronin_tx = cases("native")["hero"]["tx_hash"]
+    mixed = ScriptedSession(
+        [
+            ModelTurn(text="Inspect", client_tool_calls=[ToolInvocation("i1", "inspect_tx", {"chain": 1, "tx_hash": ronin_tx})]),
+            ModelTurn(
+                text="Draw",
+                client_tool_calls=[
+                    ToolInvocation(
+                        "g1",
+                        "update_graph",
+                        {
+                            "ops": [
+                                {"op": "link", "ev_id": "EV-01", "kind": "fact", "from": "0xa", "to": "0xb", "node_id": "1:0xa"},
+                                {"op": "node", "node_id": "1:0x098b716b8aaf21512996dc57eb0615e2383e2f96", "role": "suspect", "id": "Exploiter"},
+                            ]
+                        },
+                    )
+                ],
+            ),
+            ModelTurn(
+                text="Bad",
+                client_tool_calls=[
+                    ToolInvocation("g2", "update_graph", {"ops": [{"op": "link", "ev_id": "EV-01", "kind": "fact", "bogus": 1}]})
+                ],
+            ),
+            ModelTurn(text="## Facts\n- Drawn [EV-01]."),
+        ]
+    )
+
+    async with httpx.AsyncClient(transport=_fixture_transport()) as raw_http:
+        cached_http = CachedHttpClient(settings.cache_dir, client=raw_http)
+        manager = CaseManager(settings, http=cached_http, session_factory=lambda _s, _p: mixed)
+        app = create_app(settings, manager=manager)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            cid = (await client.post("/api/cases", json={"chain": 1, "tx_hash": ronin_tx})).json()["case_id"]
+            await manager.tasks[cid]
+            store = manager.cases[cid]
+        await manager.aclose()
+
+    applied = json.loads(dict(mixed.tool_results)["g1"])
+    assert applied["ok"] is True
+    assert any("ignored from, to, node_id" in note for note in applied["ignored_fields"])
+    assert any("ignored id" in note for note in applied["ignored_fields"])
+    assert "EV-01" in {edge.id for edge in store.edges.values()}
+
+    # A field no graph op knows still fails, and the error says where.
+    rejected = json.loads(dict(mixed.tool_results)["g2"])
+    assert rejected["ok"] is False
+    assert "ops.0" in rejected["error"] and "bogus" in rejected["error"]
+
+
 async def test_address_seed_and_token_budget_cap(tmp_path: Path):
     settings = Settings(
         xai_api_key="test-key",

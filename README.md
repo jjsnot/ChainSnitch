@@ -69,6 +69,16 @@ cp .env.example .env           # set XAI_API_KEY for live Grok runs
 .venv/bin/python -m backend.scripts.run_case --warm-presets
 ```
 
+## Quickstart (Screens)
+
+With the backend running on port 8000:
+
+```bash
+cd frontend && npm run dev     # screens on http://127.0.0.1:3000, /api proxied to the backend
+```
+
+`BACKEND=http://host:port` points it at another backend. The Grok key entered on the first screen is sent with each new case (`X-XAI-Key` header) and used for that case only; without it the backend uses `XAI_API_KEY` from `.env`. `npm run replay` serves the same screens offline against the recorded Ronin run.
+
 ## Repository
 
 | Path | Contents |

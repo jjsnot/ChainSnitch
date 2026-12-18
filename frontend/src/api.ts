@@ -1,4 +1,7 @@
-import type { CaseEvent, CaseSnapshot, CreateCase, Evidence, SteerRequest } from "./contract.ts";
+import type {
+  CaseEvent, CaseSnapshot, CaseSummary, CreateCase, DossierExport, Evidence, HealthResponse,
+  PresetCase, ReplayInfo, SteerRequest,
+} from "./contract.ts";
 
 const events = {
   case_started: true, thought: true, tool_call: true, tool_result: true,
@@ -6,9 +9,9 @@ const events = {
   case_finished: true, error: true,
 } satisfies Record<CaseEvent["type"], true>;
 
-async function request<T>(url: string, data?: CreateCase | SteerRequest): Promise<T> {
+async function request<T>(url: string, data?: CreateCase | SteerRequest, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(url, data && {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+    method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(data),
   });
   if (!response.ok) throw new Error(`ChainSnitch HTTP ${response.status}: ${await response.text()}`);
   return response.status === 202 ? undefined as T : response.json();
@@ -17,10 +20,18 @@ async function request<T>(url: string, data?: CreateCase | SteerRequest): Promis
 export function caseApi(base = "/api") {
   const path = (id: string) => `${base}/cases/${encodeURIComponent(id)}`;
   return {
-    create: (input: CreateCase) => request<{ case_id: string }>(base + "/cases", input),
+    health: () => request<HealthResponse>(base + "/health"),
+    presets: () => request<PresetCase[]>(base + "/presets"),
+    list: () => request<CaseSummary[]>(base + "/cases"),
+    // grokKey: the investigator's own xAI key, used for this case only (X-XAI-Key header).
+    // Without it the backend uses XAI_API_KEY from its .env.
+    create: (input: CreateCase, grokKey?: string) =>
+      request<{ case_id: string }>(base + "/cases", input, grokKey ? { "X-XAI-Key": grokKey } : undefined),
     snapshot: (id: string) => request<CaseSnapshot>(path(id)),
     evidence: (id: string, ev: string) => request<Evidence>(path(id) + "/evidence/" + encodeURIComponent(ev)),
     steer: (id: string, input: SteerRequest) => request<void>(path(id) + "/steer", input),
+    dossier: (id: string) => request<DossierExport>(path(id) + "/dossier"),
+    replays: () => request<ReplayInfo[]>(base + "/replays"),
     replay: (name: string) => request<CaseEvent[]>(base + "/replays/" + encodeURIComponent(name)),
     stream(id: string, receive: (event: CaseEvent) => void, disconnected?: () => void) {
       const source = new EventSource(path(id) + "/stream");

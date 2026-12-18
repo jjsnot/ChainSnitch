@@ -2,8 +2,12 @@
 export type * from "../../contract/types.ts";
 import type { CaseEvent, CaseSnapshot, GraphOp } from "../../contract/types.ts";
 
+// The header fields are placeholders until case_started fills them in.
 export function emptyCase(case_id: string): CaseSnapshot {
-  return { case_id, status: "running", nodes: [], edges: [], evidence: [], events: [] };
+  return {
+    case_id, chain: 1, seed_tx: "", goal: "", model: "", mode: "live",
+    status: "running", nodes: [], edges: [], evidence: [], events: [],
+  };
 }
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
@@ -39,10 +43,15 @@ export function applyEvent(previous: CaseSnapshot, event: CaseEvent): CaseSnapsh
   if (last?.type === "case_finished") throw new Error("Case already finished");
   const state = { ...previous, events: [...previous.events, event] };
   switch (event.type) {
+    case "case_started": {
+      const { chain, seed, goal, model, mode } = event.data;
+      Object.assign(state, { chain, seed_tx: seed.tx_hash, goal, model, mode });
+      break;
+    }
     case "evidence": {
-      const { ev_id, kind, title } = event.data;
+      const { ev_id, kind, chain, title } = event.data;
       if (state.evidence.some(item => item.ev_id === ev_id)) throw new Error("Duplicate evidence");
-      state.evidence = [...state.evidence, { ev_id, kind, title }];
+      state.evidence = [...state.evidence, { ev_id, kind, chain, title }];
       break;
     }
     case "graph_patch":
@@ -50,18 +59,23 @@ export function applyEvent(previous: CaseSnapshot, event: CaseEvent): CaseSnapsh
       break;
     case "question":
       state.status = "waiting";
+      state.pending_question = event.data;
       break;
     case "steer":
-      if (event.data.question_id) state.status = "running";
+      if (event.data.question_id) {
+        state.status = "running";
+        delete state.pending_question;
+      }
       break;
     case "report":
-      state.report = event.data.markdown;
+      state.report = event.data;
       break;
     case "error":
       if (!event.data.recoverable) state.status = "error";
       break;
     case "case_finished":
       state.status = event.data.status;
+      delete state.pending_question;
       break;
   }
   return state;

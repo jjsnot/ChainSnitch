@@ -37,10 +37,16 @@ test("Ronin preserves exact amounts, parallel edges, provenance and report citat
     state = applyEvent(state, event);
     assert.equal(applyEvent(state, event), state);
     if (event.type !== "graph_patch") assert.equal(state.edges, previous.edges);
-    if (event.type === "question") assert.equal(state.status, "waiting");
+    if (event.type === "question") {
+      assert.equal(state.status, "waiting");
+      assert.equal(state.pending_question?.question_id, event.data.question_id);
+    }
     if (event.type === "steer") assert.equal(state.status, "running");
   }
   assert.equal(state.status, "done");
+  assert.equal(state.pending_question, undefined);
+  assert.equal(state.seed_tx, start.data.seed.tx_hash);
+  assert.equal(state.mode, "replay");
   assert.equal(state.events.length, 23);
   assert.equal(state.nodes.length, 3);
   assert.equal(state.evidence.length, 3);
@@ -56,7 +62,8 @@ test("Ronin preserves exact amounts, parallel edges, provenance and report citat
     assert.equal(edge.amount_wei, ev.data.summary.amount_wei);
     assert.equal(edge.tx_hash, ev.data.summary.tx_hash);
     assert.deepEqual(edge.ev_ids, [ev.data.ev_id]);
-    assert.ok(state.report?.includes(`[${edge.id}]`));
+    assert.ok(state.report?.markdown.includes(`[${edge.id}]`));
+    assert.ok(state.report?.citations.some(c => c.ev_id === edge.id && c.ok));
   }
   assert.throws(() => applyEvent(state, { ...start, case_id: "another" }), /Wrong case/);
 });

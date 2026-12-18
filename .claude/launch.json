@@ -2,6 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend",
+      "runtimeExecutable": ".venv/bin/uvicorn",
+      "runtimeArgs": ["backend.api.app:app", "--reload", "--port", "8000"],
+      "port": 8000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["frontend/dev/serve.ts"],
+      "port": 3000
+    },
+    {
       "name": "chainsnitch",
       "runtimeExecutable": "node",
       "runtimeArgs": ["frontend/dev/replay.ts"],

@@ -23,6 +23,17 @@ const status = /** @type {HTMLElement} */ (form.querySelector(".status"));
 const saved = sessionStorage.getItem(STORAGE_KEY);
 if (saved) input.value = saved;
 
+// With XAI_API_KEY in the backend's .env, a key here is optional.
+fetch("/api/health")
+  .then(r => r.ok ? r.json() : null)
+  .then(health => {
+    if (!health?.grok_configured) return;
+    const skip = /** @type {HTMLElement} */ (document.querySelector("[data-skip]"));
+    /** @type {HTMLElement} */ (skip.querySelector("[data-skip-text]")).textContent = `This server already has a Grok key (${health.model})`;
+    skip.hidden = false;
+  })
+  .catch(() => { /* no backend: the key here is the only one */ });
+
 toggle.addEventListener("click", () => {
   const show = input.type === "password";
   input.type = show ? "text" : "password";
@@ -76,6 +87,6 @@ form.addEventListener("submit", event => {
     say("Token saved for this tab", "ok");
     pulseFrom(ok);
     document.dispatchEvent(new CustomEvent("chainsnitch:token", { detail: { token } }));
-    setTimeout(() => { location.href = "cases.html"; }, 1100);
+    setTimeout(() => { location.href = "/cases"; }, 1100);
   }, 450);
 });

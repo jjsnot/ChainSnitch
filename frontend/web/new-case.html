@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ChainSnitch — New case</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/new-case.css">
+</head>
+<body class="nc-page">
+  <canvas class="raster" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <main class="stage nc">
+    <div class="panel">
+      <div class="nc-side">
+        <a class="back reveal" style="--i:0" href="/cases"><span aria-hidden="true">←</span> My cases</a>
+
+        <h1 class="title">
+          <span class="word" style="--i:1">Open</span>
+          <span class="word" style="--i:2">a</span>
+          <span class="word" style="--i:3">new</span>
+          <span class="word" style="--i:4">case</span>
+        </h1>
+
+        <section class="presets reveal" style="--i:7" data-presets hidden aria-labelledby="presets-title">
+          <h2 class="presets__title" id="presets-title">Quick start</h2>
+          <ul class="presets__list" role="list" data-presets-list></ul>
+        </section>
+
+        <p class="nc-foot reveal" style="--i:8">
+          <span data-token-note></span>
+          <button type="button" class="demo-link" data-try-replay hidden>No seed handy? Try the Ronin replay</button>
+        </p>
+      </div>
+
+      <form class="nc-form reveal" style="--i:7" novalidate data-form>
+        <svg class="frame" aria-hidden="true"><rect class="frame__rect"/></svg>
+
+        <div class="nc-replay" data-replay-pill hidden>
+          <span class="nc-replay__dot" aria-hidden="true"></span>
+          Replay · <strong data-replay-name>ronin</strong>
+          <button type="button" class="nc-replay__x" data-replay-clear aria-label="Leave replay mode">✕</button>
+        </div>
+
+        <fieldset class="nc-group">
+          <legend class="nc-label"><span class="nc-step">01</span>Network</legend>
+          <div class="chains" role="radiogroup">
+            <label class="chain">
+              <input type="radio" name="chain" value="1" checked>
+              <span class="chain__mark">ETH</span>
+              <span class="chain__name">Ethereum</span>
+            </label>
+            <label class="chain">
+              <input type="radio" name="chain" value="43114">
+              <span class="chain__mark">AVAX</span>
+              <span class="chain__name">Avalanche C-Chain</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="nc-group">
+          <label class="nc-label" for="tx"><span class="nc-step">02</span>Seed transaction</label>
+          <div class="field nc-tx" data-tx-field>
+            <input id="tx" name="tx_hash" type="text" inputmode="text"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   placeholder="0x…" aria-describedby="tx-hint" required>
+            <span class="nc-tx__ok" aria-hidden="true">✓</span>
+            <button type="button" class="chip" data-paste>Paste</button>
+          </div>
+          <p class="nc-hint" id="tx-hint" data-tx-hint aria-live="polite"></p>
+        </div>
+
+        <div class="nc-group">
+          <label class="nc-label" for="goal"><span class="nc-step">03</span>What should Grok find? <span class="nc-optional">optional</span></label>
+          <div class="field nc-goal">
+            <textarea id="goal" name="goal" rows="2" maxlength="500"
+                      placeholder="Follow the funds from this transaction and tell me where they went."></textarea>
+          </div>
+          <div class="nc-ideas" aria-label="Goal ideas">
+            <button type="button" class="idea">Where did the money go?</button>
+            <button type="button" class="idea">Did it reach an exchange?</button>
+            <button type="button" class="idea">Who controls the recipient?</button>
+          </div>
+        </div>
+
+        <div class="actions nc-actions">
+          <button type="submit" class="ok">
+            <span class="ok__label">Start investigation</span>
+            <span class="ok__arrow" aria-hidden="true">→</span>
+          </button>
+          <p class="below">
+            <span class="hint">or press <kbd data-mod>⌘</kbd> <kbd>Enter ↵</kbd></span>
+            <span class="status" role="status" aria-live="polite" data-status></span>
+          </p>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script type="module" src="/new-case.js"></script>
+</body>
+</html>

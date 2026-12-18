@@ -69,9 +69,25 @@ async function copy(/** @type {string} */ text, label = "Copied") {
   }
 }
 
+/** FastAPI answers {"detail": "…"}; show the human part. */
 function readError(/** @type {unknown} */ err) {
-  const msg = err instanceof Error ? err.message : String(err);
-  return msg.replace(/^ChainSnitch HTTP \d+: /, "").replace(/^"|"$/g, "");
+  const msg = (err instanceof Error ? err.message : String(err)).replace(/^ChainSnitch HTTP \d+: /, "");
+  try {
+    const { detail } = JSON.parse(msg);
+    if (typeof detail === "string") return detail;
+  } catch { /* plain text */ }
+  return msg.replace(/^"|"$/g, "");
+}
+
+/** The recording from the backend, else the copy in contract/ (the backend may ship none). */
+async function loadRecording(/** @type {string} */ name) {
+  try {
+    return await api.replay(name);
+  } catch (err) {
+    const response = await fetch(`/recordings/${encodeURIComponent(name)}.json`);
+    if (!response.ok) throw err;
+    return /** @type {Promise<CaseEvent[]>} */ (response.json());
+  }
 }
 
 const fmtTime = (/** @type {number} */ ms) => `+${(ms / 1000).toFixed(1)}s`;
@@ -92,7 +108,7 @@ const graph = new GraphView($("[data-graph]"), {
   action(action, nodeId) { send({ action, node_id: nodeId }); },
   contextMenu(node, x, y) { openMenu(node, x, y); },
   tip,
-  added(el) { if (!loading) setTimeout(() => pulseFrom(el), 120); },
+  added() { /* new nodes just pop in; no ripple across the background */ },
 });
 
 // ---------- the log ----------
@@ -613,7 +629,7 @@ async function start() {
   if (replayName) {
     let recording;
     try {
-      recording = await api.replay(replayName);
+      recording = await loadRecording(replayName);
     } catch (err) {
       showBanner(`Could not load the “${replayName}” recording: ${readError(err)}.`, false);
       return;

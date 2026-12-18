@@ -98,6 +98,47 @@ class UpdateGraphArgs(BaseModel):
     ops: list[LinkOpArgs | DrawOpArgs | NodeOpArgs | RemoveOpArgs] = Field(min_length=1)
 
 
+# Grok sees one flat schema for every graph op (CLIENT_TOOL_DEFINITIONS below), so it
+# sometimes adds a field that belongs to another op, e.g. "from"/"to" on a link.
+# Those are dropped and reported back instead of failing the whole call.
+_GRAPH_OP_MODELS: dict[str, type[BaseModel]] = {
+    "link": LinkOpArgs,
+    "draw": DrawOpArgs,
+    "node": NodeOpArgs,
+    "remove": RemoveOpArgs,
+}
+_GRAPH_OP_HINTS = {
+    "link": "link copies addresses, hash and amount from the ev_id record",
+    "node": "labels come from the attribution store; use note for free text",
+}
+
+
+def _graph_op_fields(model: type[BaseModel]) -> set[str]:
+    return {info.alias or name for name, info in model.model_fields.items()}
+
+
+def drop_foreign_graph_fields(args_dict: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Remove fields another graph op owns; unknown fields still fail validation."""
+    ops = args_dict.get("ops")
+    if not isinstance(ops, list):
+        return args_dict, []
+    shared = set().union(*(_graph_op_fields(m) for m in _GRAPH_OP_MODELS.values())) | {"id"}
+    cleaned: list[Any] = []
+    notes: list[str] = []
+    for i, op in enumerate(ops):
+        model = _GRAPH_OP_MODELS.get(op.get("op")) if isinstance(op, dict) else None
+        if model is None:
+            cleaned.append(op)
+            continue
+        own = _graph_op_fields(model)
+        foreign = [k for k in op if k not in own and k in shared]
+        if foreign:
+            hint = _GRAPH_OP_HINTS.get(op["op"], f"{op['op']} does not take them")
+            notes.append(f"ops[{i}] ({op['op']}): ignored {', '.join(foreign)}; {hint}")
+        cleaned.append({k: v for k, v in op.items() if k not in foreign})
+    return {**args_dict, "ops": cleaned}, notes
+
+
 class AskInvestigatorArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -423,7 +464,9 @@ class ToolExecutor:
                     error=f"Unknown tool '{tool_name}'. Available tools: inspect_tx, explore_address, check_thorchain_swap, web_search, update_graph, ask_investigator.",
                 )
         except ValidationError as exc:
-            err = f"Invalid arguments for {tool_name}: {exc.errors()[0]['msg']}"
+            first = exc.errors()[0]
+            where = ".".join(str(part) for part in first.get("loc", ()))
+            err = f"Invalid arguments for {tool_name}: {where + ': ' if where else ''}{first['msg']}"
             outcome = ToolOutcome(ok=False, summary=err, ev_ids=[], payload={}, error=err)
         except Exception as exc:
             err = str(exc) or exc.__class__.__name__
@@ -605,14 +648,22 @@ class ToolExecutor:
         )
 
     def _run_update_graph(self, step: int, args_dict: dict[str, Any]) -> ToolOutcome:
-        args = UpdateGraphArgs.model_validate(args_dict)
+        cleaned, ignored = drop_foreign_graph_fields(args_dict)
+        args = UpdateGraphArgs.model_validate(cleaned)
         raw_ops = [op.model_dump(by_alias=True, exclude_none=True) for op in args.ops]
         _, summary = self.store.apply_agent_graph_ops(step, raw_ops)
+        payload: dict[str, Any] = {
+            "applied": summary,
+            "nodes_count": len(self.store.nodes),
+            "edges_count": len(self.store.edges),
+        }
+        if ignored:
+            payload["ignored_fields"] = ignored
         return ToolOutcome(
             ok=True,
-            summary=summary,
+            summary=summary + (f" · ignored {len(ignored)} misplaced field set(s)" if ignored else ""),
             ev_ids=[],
-            payload={"applied": summary, "nodes_count": len(self.store.nodes), "edges_count": len(self.store.edges)},
+            payload=payload,
         )
 
     async def _run_ask_investigator(self, args_dict: dict[str, Any]) -> ToolOutcome:

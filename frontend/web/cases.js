@@ -1,17 +1,18 @@
 // @ts-check
 // Screen 1: my cases, or an invitation to start the first one.
-import { boostOn, pulseFrom } from "./raster.js";
+import { caseApi } from "/src/api.ts";
+import { boostOn, pulseFrom } from "/raster.js";
 
 /**
- * What the browser remembers about each case it started.
- * The backend has no list endpoint, so the new-case screen appends here.
+ * One card. Live cases come from GET /api/cases; the browser adds what the
+ * backend does not keep (when the case was opened) and the replays it played.
  * @typedef {{
  *   case_id: string,
  *   chain: 1 | 43114,
  *   tx_hash: string,
  *   goal?: string,
  *   status: "running" | "waiting" | "done" | "stopped" | "error",
- *   created_at: string,
+ *   created_at?: string,
  *   nodes?: number,
  *   evidence?: number,
  *   replay?: string,
@@ -37,14 +38,41 @@ const RONIN_REPLAY = {
 };
 
 /** @returns {CaseSummary[]} */
-function loadCases() {
-  if (new URLSearchParams(location.search).has("demo")) return [RONIN_REPLAY];
+function localCases() {
   try {
     const list = JSON.parse(localStorage.getItem(CASES_KEY) || "[]");
     return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
+}
+
+/** Backend list first (fresh status and counts), then cases only this browser knows. */
+async function loadCases() {
+  if (new URLSearchParams(location.search).has("demo")) return { cases: [RONIN_REPLAY], live: false };
+  const local = localCases();
+  /** @type {import("/src/contract.ts").CaseSummary[]} */
+  let remote;
+  try {
+    remote = await caseApi().list();
+  } catch {
+    return { cases: local, live: false }; // no backend: what this browser remembers
+  }
+  const known = new Map(local.map(c => [c.case_id, c]));
+  /** @type {CaseSummary[]} */
+  const merged = remote.map(r => ({
+    case_id: r.case_id,
+    chain: r.chain,
+    tx_hash: r.seed_tx,
+    goal: r.goal,
+    status: r.status,
+    nodes: r.nodes_count,
+    evidence: r.evidence_count,
+    created_at: known.get(r.case_id)?.created_at,
+  }));
+  const ids = new Set(remote.map(r => r.case_id));
+  // Replays never reach the backend; a live case it no longer has is gone.
+  return { cases: [...merged, ...local.filter(c => c.replay && !ids.has(c.case_id))], live: true };
 }
 
 const shortHash = (/** @type {string} */ h) => h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h;
@@ -84,9 +112,9 @@ function renderCard(/** @type {CaseSummary} */ c, /** @type {number} */ index) {
   const stats = [];
   if (c.nodes != null) stats.push(`${c.nodes} wallets`);
   if (c.evidence != null) stats.push(`${c.evidence} EV`);
-  stats.push(ago(c.created_at));
+  if (c.created_at) stats.push(ago(c.created_at));
   set("stats", stats.join(" · "));
-  a.setAttribute("aria-label", `${c.goal || "Case"} — ${STATUS[c.status] ?? c.status}, ${ago(c.created_at)}`);
+  a.setAttribute("aria-label", [`${c.goal || "Case"} — ${STATUS[c.status] ?? c.status}`, c.created_at && ago(c.created_at)].filter(Boolean).join(", "));
   return li;
 }
 
@@ -105,7 +133,9 @@ async function refresh(/** @type {CaseSummary} */ c, /** @type {HTMLElement} */ 
   }
 }
 
-const cases = loadCases().sort((a, b) => b.created_at.localeCompare(a.created_at));
+// Newest first; cases opened in another browser have no time and go last.
+const { cases, live } = await loadCases();
+cases.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
 const list = /** @type {HTMLElement} */ (document.querySelector('[data-view="list"]'));
 const empty = /** @type {HTMLElement} */ (document.querySelector('[data-view="empty"]'));
 
@@ -115,7 +145,8 @@ if (cases.length) {
   cases.forEach((c, i) => {
     const li = renderCard(c, i);
     ul.append(li);
-    refresh(c, /** @type {HTMLElement} */ (li.querySelector(".case")));
+    // The backend list is already fresh; only stored summaries need a check.
+    if (!live) refresh(c, /** @type {HTMLElement} */ (li.querySelector(".case")));
   });
 } else {
   empty.hidden = false;

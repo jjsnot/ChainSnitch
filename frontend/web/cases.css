@@ -137,14 +137,14 @@ body:has(.home:not([hidden])) { overflow-y: auto; }
 }
 
 .case[data-state="running"] .case__status { color: var(--blue-hi); }
-.case[data-state="waiting"] .case__status { color: #ffd28a; }
+.case[data-state="waiting"] .case__status { color: #c3a9ff; }
 .case[data-state="done"] .case__status { color: #9fe0b5; }
 .case[data-state="error"] .case__status { color: #ff9a8f; }
 .case[data-state="stopped"] .case__status { color: var(--faint); }
 
 /* A live case marches faster: the motion means the agent is working. */
 .case[data-state="running"] .frame__rect { stroke: rgb(111 151 255 / 0.75); animation-duration: 0.8s; }
-.case[data-state="waiting"] .frame__rect { stroke: rgb(255 210 138 / 0.6); }
+.case[data-state="waiting"] .frame__rect { stroke: rgb(195 169 255 / 0.6); }
 
 .case__goal {
   flex: 1;
