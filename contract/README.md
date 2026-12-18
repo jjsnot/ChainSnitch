@@ -75,3 +75,10 @@ In the UI, opening a recorded case fetches `GET /api/replays/{name}` and feeds t
 - `amount_wei` holds exact integers in smallest base units (wei for EVM, satoshis for BTC) as decimal strings. Use `amount` for display.
 - `ev_id` values (`EV-01`, `EV-02`, …) are assigned by the backend, one per fetched record. Grok cites them and never invents them.
 - `t_ms` is milliseconds from case start.
+
+## Trace and report checks
+
+- New transfer edges can include `token_contract`, `token_decimals` and `log_index`. Use the contract and chain as the asset key. `amount_wei` is a decimal string in the asset's smallest units.
+- `dex_swap` evidence references observed legs. Only the transfer legs are drawable. A `page` is off-chain context.
+- `report.claims` checks proposed lines against their predicates. `citations` checks ID existence only. `report.audit` includes graph and coverage diagnostics plus signed net flows before fees. These additions are optional for earlier recordings.
+- Use the evidence chain for transaction URLs. Route `1` to Etherscan, `43114` to Snowtrace and `btc` to Mempool.space. Preserve copy buttons and EV chips separately from explorer links.
