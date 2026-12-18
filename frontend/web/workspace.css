@@ -212,20 +212,21 @@ body.ws {
 
 .bar {
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
   padding: 10px 12px;
 }
 
-.bar__id { flex: 1; min-width: 0; display: grid; gap: 7px; }
+.bar__id { display: contents; }
 
 .bar__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  overflow: hidden;
   font: 500 12px/1 var(--mono);
   color: var(--muted);
   white-space: nowrap;
@@ -237,12 +238,12 @@ body.ws {
 .bar__model:empty { display: none; }
 
 .bar__goal {
+  grid-column: 1 / -1;
+  grid-row: 2;
   margin: 0;
-  overflow: hidden;
-  font: 400 15px/1.25 var(--display);
+  overflow-wrap: anywhere;
+  font: 400 14px/1.45 var(--display);
   letter-spacing: -0.01em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .bar__tools { flex: none; display: flex; align-items: center; gap: 8px; }
@@ -331,6 +332,8 @@ body.ws {
   flex: 1;
   min-height: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   align-content: start;
   gap: 8px;
   margin: 0;
@@ -353,6 +356,7 @@ body.ws {
 
 .ev__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font: 500 11px/1 var(--mono);
@@ -384,6 +388,7 @@ body.ws {
 .ev__chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
 
 .ev__args {
+  white-space: pre-wrap;
   max-height: 220px;
   margin: 0 12px 12px;
   padding: 10px;
@@ -887,8 +892,9 @@ code.wrap { flex: 1; min-width: 0; font: 400 12px/1.45 var(--mono); word-break: 
   .ws-main { grid-template-columns: 1fr; grid-auto-rows: auto; }
   .graph { height: 62svh; order: -1; }
   .log, .inspector { max-height: 70svh; }
-  .bar { flex-wrap: wrap; }
-  .bar__tools { flex-wrap: wrap; width: 100%; }
+  .bar { grid-template-columns: auto minmax(0, 1fr); }
+  .bar__goal { font: 500 14px/1.4 var(--sans); }
+  .bar__tools { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
 /* ---------- print: the report only ---------- */
