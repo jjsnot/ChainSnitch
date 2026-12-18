@@ -10,6 +10,11 @@
 
 ## 2026-12-18
 
+### Stage 7 — ChainSnitch master prompt for the six-hour hackathon
+- Updated `docs/other/master_prompt.md`, `docs/english/master_prompt.md` and `docs/english/master_prompt_en.md`. Specified SQLite WAL, one Grok agent, five actions and no paid usage. Defined claim validation, accounting, failure handling, recovery, authorization and demo steps.
+- Added `inputs.schema.json`, `evidence.sql`, the separate synthetic `split_control.json` and `test_contracts.py` under `docs/contracts/`. Kept the synthetic decision test separate from the public BTC → AVAX transaction.
+- Passed 9 offline specification tests on Python 3.12 with jsonschema 4.25.1 and SQLite. Verified local links, system prompt parity and both English copies. No application or live Grok testing.
+
 ### Stage 6 — Free tool selection and BTC → AVAX swap verification
 - Mapped 14 previous tools to five Grok actions and assessed 10 engine modules in `docs/{other,english}/tool_research.md`. Recorded conditions for free access and alternatives.
 - Added selected public fields, provenance and request timings to `docs/contracts/btc_thor_avax.json`. Cross-checked the BTC output, THORChain swap and internal AVAX payout across indexers. This is a neutral example.

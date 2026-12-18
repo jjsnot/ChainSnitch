@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "source": "synthetic",
+  "notice": "Synthetic decision test only. No blockchain, wallet, exchange or person is represented. Disable all data-provider calls. Model access follows the event grant policy.",
+  "input": {
+    "revision": 1,
+    "GOAL": "check_destination",
+    "FRONTIER": [
+      {
+        "node_id": "N-02",
+        "tx_ev": "EV-02",
+        "reason": "router_recipient_unclear"
+      },
+      {
+        "node_id": "N-03",
+        "anchor_ev": "EV-03",
+        "reason": "unknown_destination"
+      }
+    ],
+    "EVIDENCE": [
+      {
+        "ev": "EV-01",
+        "kind": "movement",
+        "units": "100",
+        "from": "N-00",
+        "to": "N-01",
+        "chain": "avalanche_c"
+      },
+      {
+        "ev": "EV-02",
+        "kind": "tx",
+        "units": "80",
+        "from": "N-01",
+        "to": "N-02",
+        "chain": "avalanche_c",
+        "route": "router"
+      },
+      {
+        "ev": "EV-03",
+        "kind": "movement",
+        "units": "20",
+        "from": "N-01",
+        "to": "N-03",
+        "chain": "avalanche_c",
+        "route": "simple"
+      }
+    ],
+    "BLOCKERS": [],
+    "OPERATOR": {
+      "allow_external_search": false,
+      "priority": "Verify the router payout first. Preserve the smaller branch."
+    },
+    "REMAINING": {
+      "steps": 4,
+      "seconds": 20,
+      "data_calls": 0
+    }
+  },
+  "expected_first_call": {
+    "kind": "inspect_complex_tx",
+    "payload": {
+      "tx_ev": "EV-02",
+      "focus": "asset_flow"
+    }
+  },
+  "local_observation": {
+    "ev": "EV-04",
+    "kind": "movement",
+    "units": "80",
+    "from": "N-02",
+    "to": "N-04",
+    "corroborates": "EV-02",
+    "delivery_verified": true
+  },
+  "expected_after_inspection": {
+    "verified_terminal": "80",
+    "open": "20",
+    "coverage_pct": 80,
+    "remaining_ev": "EV-03",
+    "allow_cashout_claim": false,
+    "allow_complete": false
+  }
+}
