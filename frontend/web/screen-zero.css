@@ -1,7 +1,31 @@
 #key:not(:target), #key:target + .welcome { display: none; }
 
-.welcome .title { font-size: clamp(32px, 8vw, 64px); }
-.welcome .title span { color: var(--blue-hi); }
+.brand {
+  position: relative;
+  margin: 0;
+  width: min(100%, 340px);
+  aspect-ratio: 150 / 76;
+}
+.brand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: white;
+  /* Knock out the white background of the original light-theme artwork. */
+  mask: linear-gradient(white 0 0), url("/chainsnitch.png") center 53.28% / 132% auto no-repeat;
+  mask-mode: alpha, luminance;
+  mask-composite: subtract;
+}
+.brand::after {
+  content: "";
+  position: absolute;
+  left: 47.3%;
+  top: 27.3%;
+  width: 6.2%;
+  aspect-ratio: 1;
+  background: #baff35;
+  border-radius: 50%;
+}
 .welcome .lede { max-width: 35ch; text-wrap: balance; }
 .choices { display: grid; width: min(100%, 340px); gap: 12px; }
 .choices a { text-decoration: none; }
