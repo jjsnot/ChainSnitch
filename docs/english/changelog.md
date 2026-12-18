@@ -44,3 +44,8 @@
 ### Stage 1 — Repository Initialization
 - **Changes:** Initialized `ChainSnitch` repository (`README.md`).
 - **Commits:** `f91cffb`
+
+### Stage 6 — Typed evidence and native balances · 2026-12-18
+- Added immutable native movements, balance classification, ETH/BTC matching and case-scoped citation rendering in `backend/forensics` and `backend/harness/verifier.py`. Unknown opening balances stay hypotheses.
+- Updated README, agent guidance, both architecture documents and boards. Deferred FIFO, Haircut and calibration. Added pytest configuration and ignores.
+- Verification — 21 unit tests passed in `tests/unit/test_evidence.py`. Real capture checks follow separately.

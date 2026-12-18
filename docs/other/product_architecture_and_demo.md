@@ -15,7 +15,7 @@
    - Поруч — компактний вибір параметрів (вже мають розумні дефолти):
      - Мережа: `Auto-detect` (`Ethereum`, `Avalanche C-Chain`, `Arbitrum`, `Base`, `Bitcoin`)
      - Глибина обходу: `Auto (up to 6 hops)`
-     - Модель taint: `FIFO` / `Haircut`
+     - Трасування за балансом до надходження
      - Режим: `Autonomous` (агент біжить сам) або `Co-Pilot` (зупиняється на міксерах/мостах і питає слідчого).
 2. **Під рядком вводу — 3 швидкі кнопки «Hero Cases» (1 клік для демо):**
    - `[Case 1: Cross-Chain Heist ETH → AVAX / THORChain → CEX]`
@@ -35,23 +35,23 @@
 - `Step 2 · SEMANTIC UNPACK` — *«Транзакція 0x9f2... — це Uniswap V3 swap → 162,400 USDC, потім депозит у THORChain Router.»*
 - `Step 3 · CROSS-CHAIN HOP` — *«Знайдено парний вихід через THORChain Midgard: 1.64 BTC отримано на bc1q9... через 4 хв 12 сек.»*
 - `Step 4 · ATTRIBUTION HIT` — *«Червоний збіг (OFAC / GraphSense TagPack): проміжний гаманець взаємодіяв із Tornado Cash 10 ETH Pool.»*
-- **Блок «Active Hypotheses»** із прозорими балами впевненості (`Confidence: 87%`), де кожен висновок має клікабельну плашку `[EV-04]` — клік підсвічує точну транзакцію на графі.
+- **Блок «Active Hypotheses»** із прозорими евристичними балами (`score 87/100`), де кожен висновок має клікабельну плашку `[EV-04]` — клік підсвічує точну транзакцію на графі.
 
 #### 2. Центральна панель — `Spatial Evidence Canvas` (Живий інтерактивний граф)
 Це серце продукту (React Flow / XYFlow) — граф **малюється на очах** у міру роботи агента:
 - **Вузли (Nodes)** мають чітку візуальну мову:
-  - ⚪ *Звичайний гаманець (EOA)* — скорочена адреса + бейдж мережі (`ETH`, `AVAX`, `BTC`) + % «брудних» коштів (`Taint: 94%`).
+  - ⚪ *Звичайний гаманець (EOA)* — скорочена адреса + бейдж мережі (`ETH`, `AVAX`, `BTC`) + статус трасування (`mixed_funds`).
   - 🟣 *Міст / Своп (Bridge / DEX)* — наприклад, `THORChain Router`, `Stargate Bridge`, `Uniswap V3` (згорнуто в чисту семантичну картку, без 500 технічних внутрішніх викликів!).
   - 🔴 *Високий ризик (Mixer / OFAC / Exploit)* — `Tornado Cash 10 ETH`, `Lazarus Cluster`, підсвічений червоною рамкою.
   - 🟢 *Фінальна точка виводу (CEX Off-Ramp / Sink)* — `Binance Hot Wallet`, `OKX Deposit` — агент **автоматично зупиняє** трасування тут і ставить мітку `CASH-OUT TARGET (KYC)`.
-- **Стрілки (Edges)** показують суму, токен, час, тип дії (`Transfer`, `Swap`, `Cross-Chain`, `Probabilistic Mixer Link 82%` — пунктирна лінія!).
+- **Стрілки (Edges)** показують суму, токен, час, тип дії (`Transfer`, `Swap`, `Cross-Chain`, `Mixer hypothesis · score 82/100` — пунктирна лінія!).
 - **Знизу канвасу — `Timeline Scrubber`:** повзунок часу, яким можна «прокрутити» всю схему відмивання хронологічно крок за кроком.
 
 #### 3. Права панель — `Node & Evidence Inspector` (Деталі + Human-in-the-Loop)
 Ти **клікаєш на будь-який вузол або стрілку на графі** — праворуч відкривається його досьє:
 - Верифікована адреса, мережа, баланс, **джерело мітки** (*«GraphSense TagPack: exchanges.yaml»* або *«OFAC SDN List»*).
 - **Список перевірених доказів (`Evidence IDs`)** з прямими посиланнями на Etherscan / Snowtrace / Mempool.space.
-- Якщо це **міксер** — таблиця **«Top-3 Probable Exit Wallets»** з розкладкою балів: `Δt: 18 min (+35)`, `Exact Gas Price Match (+40)`, `FIFO Rank #1 (+15)` → `Total: 90%`.
+- Якщо це **міксер** — таблиця **«Top-3 Probable Exit Wallets»** з розкладкою балів: `Δt: 18 min (+35)`, `Exact Gas Price Match (+40)`, `FIFO Rank #1 (+15)` → `score 90/100`.
 - Якщо запущено **OSINT** — картки знайдених згадок (X/Twitter, Chainabuse, ENS, GitHub) з посиланнями.
 - **Кнопки Human-in-the-Loop керування (Spatial Steering):**
   - `[⚡ Deep-Dive This Branch]` — змушує агента пріоритетно копати саме цю гілку далі.
@@ -91,7 +91,7 @@
       - `ChainTracerAgent` — паралельно розкручує окремі гілки/чейн;
       - `BridgeMixerAgent` — спеціалізується на кросчейн-мостах і деанонімізації міксерів;
       - `OSINTAgent` — паралельно шукає off-chain сліди (Olostep/Apify), не блокуючи ончейн-трейсинг;
-      - `Skeptic / Verifier Agent` — перевіряє гіпотези на хибнопозитивні збіги (наприклад, чи не змішались чужі кошти на hot wallet біржі) і коригує `confidence score`.
+      - `Skeptic / Verifier Agent` — перевіряє гіпотези на хибнопозитивні збіги (наприклад, чи не змішались чужі кошти на hot wallet біржі) і коригує `heuristic score`.
     - *Чому це не потребуватиме переписування коду:* Увесь стан уже в v1 живе у спільному **`EvidenceGraph` (SQLite WAL)**, а не в приватній історії чату одного агента. Достатньо з першого дня додати поле `actor_id` у кожну SSE-подію та `GraphPatch` (у v1 завжди `"lead_agent"`, у v2 — `"tracer_avax"`, `"osint_agent"`, `"skeptic"`).
 - **Storage & Speed Layer:** **`SQLite` (WAL mode)** — 3 таблиці в одному файлі:
   1. `attribution_tags` — передзавантажені **GraphSense TagPacks (YAML) + OFAC SDN + Etherscan Labels** (індекс по `address`, пошук `<1 ms`!).
@@ -101,34 +101,16 @@
 
 ---
 
-### 2. Головна інженерна фішка: Zero-Hallucination Evidence Graph
+### 2. Верифіковані докази та межі висновків
 
-Чому наш харнес **архітектурно кращий за Claude Code / Codex**:
+Python зберігає напрямок, хеш, позицію переказу і цілі суми в wei або satoshi. Базовий рух коштів зберігається незалежно від статусу ребра трасування.
 
-```text
-[Звичайний агент]:  Explorer JSON (50k токенів) ──▶ LLM ──▶ Вільний текст (може вигадати хеш!)
+- `ObservedFact` — підтверджений переказ на адресу з нульовим попереднім балансом.
+- `Hypothesis` — позитивний баланс дає `mixed_funds`, невідомий баланс дає `unknown_balance`. Для внутрішніх переказів і пізніших позицій у блоці потрібен точний стан перед надходженням.
+- `Attribution` — мітка з джерелом та датою. Сам переказ не доводить власника.
+- `VerifiedSwap` — дві перевірені частини обміну з конкретним BTC-виходом.
 
-[ChainSnitch]:      Explorer/Bridge/Mixer API
-                           │
-                           ▼
-             Deterministic Forensics Engine (Python)
-              • парсить, рахує taint, перевіряє TagPacks
-              • створює верифіковані EvidenceRecord (EV-01, EV-02...)
-              • мутує EvidenceGraph (тільки Python пише в граф!)
-                           │
-                           ▼ (подає в LLM стислий Semantic Summary < 2k токенів)
-                  Grok Agent Harness
-              • бачить тільки стислий граф + EV-ID
-              • вирішує, ЯКИЙ тул викликати далі або чи зупинитись
-              • у звіті посилається на [EV-01], [EV-04]
-                           │
-                           ▼
-               Citation Verifier (Python)
-              • перевіряє, що кожен [EV-XX] існує в графі
-              • автоматично підставляє реальні tx hash / суми / лінки
-```
-
-**Результат:** Модель **фізично не може** вигадати транзакцію, суму або адресу. Вона — мозок стратегії й інтерпретації, а джерело істини — детермінований Python-рушій і локальний `EvidenceGraph`.
+Модель вибирає лише `case_id`, `ev_id`, `kind`. Python відхиляє інші поля, порожнє досьє, чужу справу та неправильний тип. Текст формує `backend/harness/verifier.py`. Евристики показуємо як `score 90/100`. Деталі відкладеної математики є в [README](../../README.md#known-limitations).
 
 ---
 
@@ -155,7 +137,7 @@
 | 1 | `fetch_transfers(addr, chain, after_ts)` | Тягне native + ERC-20/token перекази після часу крадіжки, фільтрує пил (`<$10`) | Etherscan V2 (ETH/ARB/BASE), **Routescan/AvaCloud (Avalanche C-Chain)**, Mempool.space (BTC) |
 | 2 | `unpack_defi_semantics(tx_hash, chain)` | Перетворює сирі логи/calldata у **DeFi Semantic Unit** (`SWAP`, `BRIDGE_DEPOSIT`, `MIXER_DEPOSIT`, `TRANSFER`) *(ідея з AMLGuard)* | Transaction receipt logs + відомі сигнатури ABI роутерів |
 | 3 | `resolve_crosschain_hop(tx_hash, chain)` | Знаходить парну транзакцію в іншій мережі (ETH ↔ BTC ↔ AVAX ↔ ARB) *(ідея з ABCTracer)* | **THORChain Midgard API** (`/v2/actions?txid=...`), **Wormholescan API**, **LayerZero Scan API**, LI.FI status API |
-| 4 | `propagate_taint(seed_node, mode)` | Рахує точну частку «брудних» коштів (`FIFO` або `Haircut`) і виявляє **peeling chains** (дроблення на дрібні виходи) | Чиста математика на `EvidenceGraph` (Python) |
+| 4 | `trace_inbound` | Перевіряє баланс перед надходженням. FIFO і Haircut відкладені. | Routescan balancehistory |
 | 5 | `cluster_wallets(addr, chain)` | Об'єднує гаманці одного актора: перевіряє **gas-funder** (хто дав перший ETH/AVAX на газ), спільний CEX-депозит, BTC Common Input Ownership | On-chain first-tx lookup + UTXO inputs |
 | 6 | `score_mixer_exits(deposit_tx, pool)` | Для депозиту в Tornado Cash / міксер сканує виходи з того самого пулу у вікні `[+1m .. +48h]` і ранжує кандидатів за `Δt`, збігом `gasPrice/priorityFee`, релеєром, FIFO-індексом та повторним використанням адрес | Etherscan logs по контракту пулу + детермінований скорер |
 | 7 | `lookup_attribution(addresses)` | Миттєво тегує адреси (`Binance`, `Tornado Cash`, `OFAC Sanctioned`, `THORChain`, `Exploiter`) із точним зазначенням джерела | Локальна SQLite БД: **GraphSense TagPacks (YAML)** + **OFAC SDN** + **Etherscan Labels** |

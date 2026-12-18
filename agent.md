@@ -17,7 +17,7 @@
 2. **Maintain Detailed Changelog:** Before committing each stage, append a detailed entry (what changed, key engineering decisions, files touched, verification results) to `docs/other/changelog.md` and mirror it in `docs/english/changelog.md`.
 
 ## Core Architectural Rules
-1. **Zero-Hallucination Evidence Graph:** Only the deterministic Python Forensics Engine may write/mutate nodes, edges, and `EvidenceRecord`s (`EV-XX`) in SQLite (`EvidenceGraph`). The LLM never writes raw hashes or amounts directly — it cites `[EV-XX]`, which `Citation Verifier` validates.
+1. **Evidence Graph:** Only Python creates evidence. The model selects case-scoped evidence IDs and kinds. Render from typed records only. Separate observations, dated attributions, hypotheses and verified swaps. Store native amounts as integer wei or satoshis. Classify positive pre-credit balances as `mixed_funds` and unavailable balances as `unknown_balance`. Use ordinal scores out of 100. See README for the limits of these rules.
 2. **Model-Agnostic LLM Layer (Grok Default):** Use `Grok API` (`Fast` + `Reasoning` tiers) as the default for hackathon demo and testing, behind a unified `LLMProvider` interface (`backend/harness/providers.py`) supporting any API model (OpenAI, Anthropic, Gemini, OpenRouter, Ollama).
 3. **v2-Ready Pluggable Brain & Multi-Agent:**
    - Keep `backend/forensics/`, `EvidenceGraph`, and `Citation Verifier` strictly decoupled from the LLM loop behind `AgentBrain` (`backend/harness/base.py`) so external coding agents (**Codex, Claude Code, Antigravity, Grok Build**) can later plug in as the main orchestrator via a thin MCP server (`backend/mcp_server.py`).

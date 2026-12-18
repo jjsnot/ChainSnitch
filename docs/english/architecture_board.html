@@ -740,7 +740,7 @@
         },
         details: {
           stack: 'backend/harness/verifier.py + Langfuse Python SDK (Hackathon Sponsor)',
-          role: 'Eliminates LLM hallucinations by rejecting any uncited claim and logs the full decision lineage in Langfuse.',
+          role: 'Checks case, record and kind. Python renders all factual details.',
           contract: 'Every tool call, prompt, token count, and verified EvidenceRecord is linked to a Langfuse trace URL.'
         }
       },
@@ -751,7 +751,7 @@
           ua: [
             'Єдиний компонент, що мутує граф фактів',
             '<strong>DeFi Semantic Units</strong> (AMLGuard): згортає DEX/мости',
-            '<strong>Taint Engine:</strong> FIFO / Haircut + Peeling Chains',
+            '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
             '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
             '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
             '<strong>Auto-Sink Pruning:</strong> зупинка на біржах (&gt;5k tx)'
@@ -759,7 +759,7 @@
           en: [
             'Sole component allowed to mutate graph truth',
             '<strong>DeFi Semantic Units</strong> (AMLGuard): unpack DEX/bridge',
-            '<strong>Taint Engine:</strong> FIFO / Haircut + Peeling Chains',
+            '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
             '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
             '<strong>Mixer Scorer:</strong> Δt + Gas Price + Relayer + FIFO',
             '<strong>Auto-Sink Pruning:</strong> auto-halt on high-vol sinks'
@@ -793,7 +793,7 @@
         details: {
           stack: 'SQLite (WAL mode) — single portable file backend/data/chainsnitch.db',
           role: 'Stores verified investigation state, local attribution database, and cached explorer responses so Hero Cases run reliably even on congested hackathon Wi-Fi.',
-          contract: 'Schema: Node(id, chain, entity, risk, taint, status), Edge(ev_id, src, dst, asset, amount, kind, confidence).'
+          contract: 'Schema: Node(id, chain, entity, risk, taint, status), Edge(ev_id, src, dst, asset, amount, kind, score).'
         }
       },
       {
@@ -919,12 +919,12 @@
           ua: [
             'Бачить стрибок ETH → AVAX / BTC',
             'Червоні бейджі OFAC / Tornado Cash',
-            'Пунктирні гіпотези виходів (82%)'
+            'Пунктирні гіпотези виходів (score 82/100)'
           ],
           en: [
             'Sees ETH → AVAX / BTC jump live',
             'Red OFAC / Tornado Cash badges',
-            'Dashed mixer exit hypotheses (82%)'
+            'Dashed mixer exit hypotheses (score 82/100)'
           ]
         }
       },
@@ -983,12 +983,12 @@
         bullets: {
           ua: [
             'Grok Fast обирає вузол із Frontier Queue',
-            'Python рахує FIFO taint & peeling chain',
+            'Python перевіряє попередній баланс',
             'Стрімить <code>EV-xx</code> патч через SSE'
           ],
           en: [
             'Grok Fast picks top Frontier node',
-            'Python computes FIFO taint & peeling',
+            'Python checks the opening balance',
             'Streams <code>EV-xx</code> patch via SSE'
           ]
         }
@@ -1080,14 +1080,14 @@
         title: { ua: '3. Verifier підставляє факти', en: '3. Verifier Hydrates Facts' },
         bullets: {
           ua: [
-            'Перевіряє, що всі <code>[EV-XX]</code> реальні',
+            'Звіряє справу, тип і <code>[EV-XX]</code>',
             'Авто-підставляє точні хеші й посилання',
-            '<strong>0 галюцинацій</strong> гарантовано кодом'
+            'Окремо показує гіпотези й атрибуції'
           ],
           en: [
-            'Asserts every <code>[EV-XX]</code> exists in DB',
+            'Checks case, kind and <code>[EV-XX]</code>',
             'Auto-hydrates exact hashes & links',
-            '<strong>Zero hallucinations</strong> enforced in code'
+            'Separates hypotheses and attributions'
           ]
         }
       },
@@ -1099,7 +1099,7 @@
             ['1. fetch_transfers', 'ETH/ARB/BASE + AVAX (Routescan) + BTC'],
             ['2. unpack_defi_semantics', 'AMLGuard DSU: Swap / Bridge / Mixer'],
             ['3. resolve_crosschain_hop', 'THORChain Midgard / Wormhole / LayerZero'],
-            ['4. propagate_taint', 'FIFO / Haircut math + Peeling Chains'],
+            ['4. trace_inbound', 'Opening balance · mixed_funds'],
             ['5. cluster_wallets', 'Gas-funder link + CEX deposit + UTXO CIOH'],
             ['6. score_mixer_exits', 'Tornado Δt + Gas Price + Relayer + FIFO'],
             ['7. lookup_attribution', 'SQLite: GraphSense TagPacks + OFAC (<1ms)'],
@@ -1132,13 +1132,13 @@
     "to": "avax:0x4b0...22",
     "kind": "transfer | swap | bridge | mixer_prob",
     "asset": "USDC",
-    "amount": 162400.0,
-    "confidence": 0.96,
+    "amount_base_units": 162400000000,
+    "score": 96,
     "timestamp": 1734520800
   }],
   "hypotheses": [{
     "text": "Cash-out via Binance Hot Wallet [EV-09]",
-    "confidence": 0.91,
+    "score": 91,
     "evidence_ids": ["EV-04", "EV-09"]
   }]
 }</pre>`

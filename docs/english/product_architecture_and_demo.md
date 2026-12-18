@@ -15,7 +15,7 @@ You open `ChainSnitch` in the browser. Zero marketing bloat, zero login wall —
    - Compact inline config pills (sensible defaults pre-selected):
      - Chain: `Auto-detect` (`Ethereum`, `Avalanche C-Chain`, `Arbitrum`, `Base`, `Bitcoin`)
      - Depth: `Auto (up to 6 hops)`
-     - Taint Mode: `FIFO` / `Haircut`
+     - Tracing by pre-credit balance
      - Mode: `Autonomous` (runs end-to-end) or `Co-Pilot` (pauses on mixers/bridges for human confirmation).
 2. **Three 1-Click Hero Cases Underneath (for instant demoing):**
    - `[Case 1: Cross-Chain Heist ETH → AVAX / THORChain → CEX]`
@@ -35,23 +35,23 @@ Structured real-time investigative step cards instead of a wall of markdown:
 - `Step 2 · SEMANTIC UNPACK` — *"Tx 0x9f2... unpacked as Uniswap V3 swap → 162,400 USDC, followed by THORChain Router deposit."*
 - `Step 3 · CROSS-CHAIN HOP` — *"Matched THORChain Midgard outbound leg: 1.64 BTC received at bc1q9... (+4m 12s)."*
 - `Step 4 · ATTRIBUTION HIT` — *"Red alert (OFAC / GraphSense TagPack): intermediary interacted with Tornado Cash 10 ETH Pool."*
-- **Active Hypotheses Drawer** with transparent confidence scores (`Confidence: 87%`) and clickable `[EV-04]` evidence chips that highlight the exact node/edge on the graph.
+- **Active Hypotheses Drawer** with transparent heuristic scores (`score 87/100`) and clickable `[EV-04]` evidence chips that highlight the exact node/edge on the graph.
 
 #### 2. Center Panel — `Spatial Evidence Canvas` (Live Interactive Graph)
 Powered by React Flow (`@xyflow/react`) — grows live as the agent investigates:
 - **Visual Node Language:**
-  - ⚪ *Standard Wallet (EOA)* — short address + chain badge (`ETH`, `AVAX`, `BTC`) + taint share (`Taint: 94%`).
+  - ⚪ *Standard Wallet (EOA)* — short address + chain badge (`ETH`, `AVAX`, `BTC`) + tracing status (`mixed_funds`).
   - 🟣 *Bridge / DEX Semantic Node* — `THORChain Router`, `Stargate Bridge`, `Uniswap V3` (collapsed into clean business actions instead of 500 raw internal calls).
   - 🔴 *High-Risk / Sanctioned* — `Tornado Cash 10 ETH`, `Lazarus Cluster` (red highlight + source badge).
   - 🟢 *Terminal Cash-Out / CEX Sink* — `Binance Hot Wallet`, `OKX Deposit` — agent **automatically halts expansion here** and tags `CASH-OUT TARGET (KYC)`.
-- **Edges** display amount, asset, timestamp, and type (`Transfer`, `Swap`, `Cross-Chain`, or dashed `Probabilistic Mixer Link 82%`).
+- **Edges** display amount, asset, timestamp, and type (`Transfer`, `Swap`, `Cross-Chain`, or dashed `Mixer hypothesis · score 82/100`).
 - **Bottom `Timeline Scrubber`:** Replay the laundering sequence chronologically hop by hop.
 
 #### 3. Right Panel — `Node & Evidence Inspector` (Details + Spatial Steering)
 Click any node or edge to inspect and steer the agent directly:
 - Verified address, chain, balance, and **attribution provenance** (*"GraphSense TagPack: exchanges.yaml"* or *"OFAC SDN List"*).
 - **Verified Evidence Records (`EV-01`, `EV-02`)** with clickable links to Etherscan / Snowtrace / Mempool.space.
-- For **mixers**: **"Top-3 Probable Exit Wallets"** scoring table (`Δt: 18m (+35)`, `Exact Gas Price (+40)`, `FIFO #1 (+15)` → `Total: 90%`).
+- For **mixers**: **"Top-3 Probable Exit Wallets"** scoring table (`Δt: 18m (+35)`, `Exact Gas Price (+40)`, `FIFO #1 (+15)` → `score 90/100`).
 - For **OSINT**: linked off-chain mentions (X/Twitter, Chainabuse, ENS, GitHub) pulled via Olostep/Apify.
 - **Human-in-the-Loop Spatial Steering Buttons:**
   - `[⚡ Deep-Dive This Branch]` — prioritizes expanding this specific node next.
@@ -88,7 +88,7 @@ One click on **"Export Case Dossier"** generates a clean preview + downloadable 
       - `ChainTracerAgent` — expands independent chain branches concurrently;
       - `BridgeMixerAgent` — focuses on cross-chain bridge matching & Tornado Cash exit scoring;
       - `OSINTAgent` — runs off-chain web intel (Olostep/Apify) without blocking on-chain traversal;
-      - `Skeptic / Verifier Agent` — stress-tests hypotheses for false positives (e.g., CEX hot-wallet mixing collisions) and calibrates confidence scores.
+      - `Skeptic / Verifier Agent` — stress-tests hypotheses for false positives (e.g., CEX hot-wallet mixing collisions) and calibrates heuristic scores.
     - *Zero-rewrite readiness:* All state already lives in the shared **`EvidenceGraph` (SQLite WAL)** rather than a single agent's chat history. Simply include `actor_id` on every SSE event and `GraphPatch` from Day 1 (`"lead_agent"` in v1; specialist IDs in v2).
 - **Local Data & Speed Layer:** **`SQLite` (WAL mode)** — 3 tables in one file:
   1. `attribution_tags` — pre-loaded **GraphSense TagPacks (YAML) + OFAC SDN + Etherscan Labels** (`<1ms` indexed lookup).
@@ -98,32 +98,16 @@ One click on **"Export Case Dossier"** generates a clean preview + downloadable 
 
 ---
 
-### 2. Core Differentiator: Zero-Hallucination Evidence Graph
+### 2. Evidence and limits of inference
 
-```text
-[Generic Coding Agent]:  Explorer JSON (50k tokens) ──▶ LLM ──▶ Free-form text (hallucinates hashes!)
+Python preserves direction, transaction hash, movement position and integer amounts in wei or satoshis. Every tracing edge retains its underlying transfer.
 
-[ChainSnitch]:           Explorer / Bridge / Mixer APIs
-                                │
-                                ▼
-                  Deterministic Forensics Engine (Python)
-                   • parses, computes taint, queries TagPacks
-                   • mints immutable EvidenceRecords (EV-01, EV-02...)
-                   • mutates EvidenceGraph (ONLY Python writes to graph!)
-                                │
-                                ▼ (feeds compact Semantic Summary < 2k tokens to LLM)
-                       Grok Agent Harness
-                   • sees compact graph state + EV-IDs only
-                   • decides which deterministic tool to call next
-                   • cites [EV-01], [EV-04] in hypotheses & summaries
-                                │
-                                ▼
-                    Citation Verifier (Python)
-                   • asserts every [EV-XX] exists in EvidenceGraph
-                   • hydrates exact verified tx hashes, amounts & links
-```
+- `ObservedFact` records a confirmed inbound transfer with a verified zero opening balance.
+- `Hypothesis` marks positive balances as `mixed_funds` and missing balances as `unknown_balance`. Internal calls and later transactions in the block require exact pre-credit state.
+- `Attribution` requires a dated source. A transfer alone cannot establish ownership.
+- `VerifiedSwap` requires both matched legs and the specific BTC output.
 
-**Result:** The LLM is **architecturally incapable** of fabricating a transaction hash, address, or amount. Grok drives strategy and reasoning; Python + `EvidenceGraph` own ground truth.
+The model selects only `case_id`, `ev_id` and `kind`. Python rejects extra fields, an empty dossier, another case or a mismatched kind. The renderer in `backend/harness/verifier.py` supplies all text. Display heuristic ranks as `score 90/100`. Deferred allocation details are in the [README](../../README.md#known-limitations).
 
 ---
 
@@ -146,7 +130,7 @@ Each investigation executes as an async loop over a **Frontier Priority Queue**:
 | 1 | `fetch_transfers(addr, chain, after_ts)` | Pulls native + token transfers post-incident, filters dust (`<$10`) | Etherscan V2 (ETH/ARB/BASE), **Routescan/AvaCloud (Avalanche C-Chain)**, Mempool.space (BTC) |
 | 2 | `unpack_defi_semantics(tx_hash, chain)` | Converts raw logs/calldata into **DeFi Semantic Units** (`SWAP`, `BRIDGE_DEPOSIT`, `MIXER_DEPOSIT`, `TRANSFER`) *(AMLGuard)* | Tx receipt logs + known router ABI signatures |
 | 3 | `resolve_crosschain_hop(tx_hash, chain)` | Matches outbound leg across chains (ETH ↔ BTC ↔ AVAX ↔ ARB) *(ABCTracer)* | **THORChain Midgard API**, **Wormholescan API**, **LayerZero Scan API**, LI.FI API |
-| 4 | `propagate_taint(seed_node, mode)` | Computes exact illicit share (`FIFO` or `Haircut`) + detects **peeling chains** | Pure deterministic math over `EvidenceGraph` |
+| 4 | `trace_inbound` | Checks the pre-credit balance. FIFO and Haircut are deferred. | Routescan balancehistory |
 | 5 | `cluster_wallets(addr, chain)` | Clusters same-actor wallets via **gas-funder link**, shared CEX deposit address, BTC Common Input Ownership | First-tx gas-funder lookup + UTXO inputs |
 | 6 | `score_mixer_exits(deposit_tx, pool)` | Scans Tornado Cash pool withdrawals in `[+1m .. +48h]` and ranks candidates by `Δt`, exact gas/priority fee match, relayer match, FIFO rank, and address reuse | Pool contract logs + deterministic scorer |
 | 7 | `lookup_attribution(addresses)` | Instant labeling (`Binance`, `Tornado Cash`, `OFAC`, `THORChain`, `Exploiter`) with provenance | Local SQLite: **GraphSense TagPacks (YAML)** + **OFAC SDN** + **Etherscan Labels** |
