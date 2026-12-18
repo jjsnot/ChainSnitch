@@ -9,7 +9,8 @@ import { boostOn, pulseFrom } from "/raster.js";
  * @typedef {{
  *   case_id: string,
  *   chain: 1 | 43114,
- *   tx_hash: string,
+ *   tx_hash?: string,
+ *   address?: string,
  *   goal?: string,
  *   status: "running" | "waiting" | "done" | "stopped" | "error",
  *   created_at?: string,
@@ -64,6 +65,7 @@ async function loadCases() {
     case_id: r.case_id,
     chain: r.chain,
     tx_hash: r.seed_tx,
+    address: r.seed_address,
     goal: r.goal,
     status: r.status,
     nodes: r.nodes_count,
@@ -108,7 +110,7 @@ function renderCard(/** @type {CaseSummary} */ c, /** @type {number} */ index) {
   set("chain", (CHAINS[c.chain] ?? `CHAIN ${c.chain}`) + (c.replay ? " · REPLAY" : ""));
   set("status", STATUS[c.status] ?? c.status);
   set("goal", c.goal || "Trace funds from the seed transaction");
-  set("tx", "seed " + shortHash(c.tx_hash));
+  set("tx", "seed " + shortHash(c.tx_hash ?? c.address ?? ""));
   const stats = [];
   if (c.nodes != null) stats.push(`${c.nodes} wallets`);
   if (c.evidence != null) stats.push(`${c.evidence} EV`);

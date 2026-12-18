@@ -287,8 +287,8 @@ function renderHeader() {
     mode.textContent = started.mode === "replay" ? "REPLAY" : "LIVE";
     mode.dataset.kind = started.mode;
     $("[data-seed]").hidden = false;
-    $("[data-seed-hash]").textContent = short(started.seed.tx_hash);
-    $("[data-seed-hash]").title = started.seed.tx_hash;
+    $("[data-seed-hash]").textContent = short(state.seed_tx ?? state.seed_address);
+    $("[data-seed-hash]").title = state.seed_tx ?? state.seed_address;
     $("[data-model]").textContent = started.model;
     $("[data-goal]").textContent = started.goal;
     $("[data-goal]").title = started.goal;
@@ -596,7 +596,7 @@ document.addEventListener("keydown", e => {
 });
 addEventListener("scroll", () => { menu.hidden = true; }, true);
 
-$("[data-copy-seed]").addEventListener("click", () => started && copy(started.seed.tx_hash, "Seed transaction copied"));
+$("[data-copy-seed]").addEventListener("click", () => started && copy(state.seed_tx ?? state.seed_address, "Seed copied"));
 $("[data-stop]").addEventListener("click", () => send({ action: "stop" }));
 $("[data-banner-close]").addEventListener("click", () => { $("[data-banner]").hidden = true; });
 
@@ -615,7 +615,7 @@ function remember() {
     const list = JSON.parse(localStorage.getItem("chainsnitch.cases") || "[]");
     const prev = list.find((/** @type {any} */ c) => c.case_id === state.case_id);
     const summary = {
-      case_id: state.case_id, chain: started.chain, tx_hash: started.seed.tx_hash, goal: started.goal,
+      case_id: state.case_id, chain: started.chain, tx_hash: state.seed_tx, address: state.seed_address, goal: started.goal,
       status: state.status, created_at: prev?.created_at ?? new Date().toISOString(),
       nodes: state.nodes.length, evidence: state.evidence.length,
     };

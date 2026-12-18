@@ -45,7 +45,7 @@ export function applyEvent(previous: CaseSnapshot, event: CaseEvent): CaseSnapsh
   switch (event.type) {
     case "case_started": {
       const { chain, seed, goal, model, mode } = event.data;
-      Object.assign(state, { chain, seed_tx: seed.tx_hash, goal, model, mode });
+      Object.assign(state, { chain, seed_tx: seed.tx_hash, seed_address: seed.address, goal, model, mode });
       break;
     }
     case "evidence": {
