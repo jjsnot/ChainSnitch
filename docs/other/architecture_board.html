@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>ChainSnitch — Architecture Board</title>
   <style>
     :root {
@@ -152,7 +153,7 @@
       cursor: move;
     }
     .node-title {
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 700;
       line-height: 1.25;
       color: var(--ink);
@@ -177,8 +178,8 @@
 
     .node-body {
       padding: 10px 14px 12px;
-      font-size: 12px;
-      line-height: 1.48;
+      font-size: 14px;
+      line-height: 1.4;
       color: var(--muted);
       flex: 1;
       overflow: hidden;
@@ -213,31 +214,6 @@
       overflow-y: auto;
       max-height: 380px;
       user-select: text;
-    }
-
-    /* Tool List inside Card */
-    .tool-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-    }
-    .tool-pill {
-      border: 1px solid #eceff4;
-      background: #fafbfc;
-      border-radius: 8px;
-      padding: 7px 9px;
-    }
-    .tool-pill .t-name {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      color: #065f46;
-      margin-bottom: 2px;
-    }
-    .tool-pill .t-desc {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.35;
     }
 
     /* Markdown Doc Cards on Board */
@@ -529,10 +505,10 @@
       <span>ChainSnitch</span>
     </div>
     <button class="nav-btn active" data-frame="f_arch">01 Architecture</button>
-    <button class="nav-btn" data-frame="f_flow">02 User ↔ Engine</button>
-    <button class="nav-btn" data-frame="f_harness">03 Zero-Hallucination & Tools</button>
-    <button class="nav-btn" data-frame="f_plan">04 6h Plan & Demo</button>
-    <button class="nav-btn" data-frame="f_docs">05 Live .md Docs</button>
+    <button class="nav-btn" data-frame="f_flow">02 Ronin</button>
+    <button class="nav-btn" data-frame="f_harness">03 Evidence checks</button>
+    <button class="nav-btn" data-frame="f_plan">04 Plan & demo</button>
+    <button class="nav-btn" data-frame="f_docs">05 Documents</button>
     <div class="lang-toggle" title="Switch language & .md folder">
       <button class="lang-btn active" data-lang="ua">UA</button>
       <button class="lang-btn" data-lang="en">EN</button>
@@ -594,649 +570,183 @@
 
     /* ======================== FRAMES ======================== */
     const FRAMES = [
-      { id: 'f_arch',    num: '01', ua: 'SYSTEM ARCHITECTURE · РОБОЧА ВЕРСІЯ', en: 'SYSTEM ARCHITECTURE · WINNING VERSION', x: 60,   y: 60,   w: 1520, h: 780 },
-      { id: 'f_flow',    num: '02', ua: 'ВІД ЛИЦЯ ЮЗЕРА ↔ ПІД КАПОТОМ',        en: 'USER EXPERIENCE ↔ UNDER THE HOOD',      x: 60,   y: 920,  w: 1520, h: 520 },
-      { id: 'f_harness', num: '03', ua: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', en: 'ZERO-HALLUCINATION HARNESS & 10 TOOLS', x: 1680, y: 60,   w: 1120, h: 780 },
-      { id: 'f_plan',    num: '04', ua: '6-ГОДИННИЙ ПЛАН & ВАРІАНТИ ДЕМО',     en: '6-HOUR BUILD PLAN & DEMO VARIANTS',     x: 1680, y: 920,  w: 1120, h: 520 },
-      { id: 'f_docs',    num: '05', ua: 'ЖИВІ MARKDOWN-ФАЙЛИ З РЕПО (DOCS/)',  en: 'LIVE MARKDOWN DOCS FROM REPO (DOCS/)',  x: 60,   y: 1520, w: 2740, h: 760 }
+      { id: 'f_arch', num: '01', ua: 'Одна справа, один цикл', en: 'One case, one loop', x: 60, y: 60, w: 1320, h: 620 },
+      { id: 'f_flow', num: '02', ua: 'Ronin · кроки демо', en: 'Ronin · demo steps', x: 60, y: 752, w: 1320, h: 286 },
+      { id: 'f_harness', num: '03', ua: 'Як перевіряємо докази', en: 'Evidence checks', x: 1680, y: 60, w: 1120, h: 620 },
+      { id: 'f_plan', num: '04', ua: 'План і демо', en: 'Plan and demo', x: 1680, y: 752, w: 1120, h: 286 },
+      { id: 'f_docs', num: '05', ua: 'Документи проєкту', en: 'Project documents', x: 60, y: 1140, w: 2740, h: 760 }
     ];
 
-    /* ======================== NODES ======================== */
     const NODES = [
-      // --- FRAME 1: SYSTEM ARCHITECTURE ---
       {
-        id: 'n_gui', x: 100, y: 145, w: 280, h: 190, accent: 'ui', badge: 'FRONTEND',
-        title: { ua: 'Investigator GUI (Next.js)', en: 'Investigator GUI (Next.js)' },
+        id: "n_gui", x: 110, y: 130, w: 340, h: 210, accent: "ui", badge: "01 · UI",
+        title: {"ua": "Слідчий відкриває справу", "en": "Open an investigation"},
         bullets: {
-          ua: [
-            '<code>@xyflow/react</code> (React Flow) + Elkjs',
-            '3-панельний workspace: Feed · Graph · Inspector',
-            'Живий стрім вузлів кожні 1–2 сек (SSE)',
-            'Timeline Scrubber + 3 replay cases в 1 клік'
-          ],
-          en: [
-            '<code>@xyflow/react</code> (React Flow) + Elkjs',
-            '3-panel workspace: Feed · Graph · Inspector',
-            'Live node streaming every 1–2s (SSE)',
-            'Timeline Scrubber + 3 replay cases'
-          ]
+          ua: ["Мережа Ethereum та хеш переказу 500 ETH", "Зліва журнал, у центрі граф, справа деталі", "Клік по гілці змінює пріоритет"],
+          en: ["Ethereum and the 500 ETH transaction hash", "Step log, live graph and record inspector", "Select a branch to change its priority"]
         },
-        details: {
-          stack: 'Next.js 15 (App Router), TypeScript, Tailwind CSS, @xyflow/react, elkjs',
-          role: 'Replaces linear terminal chat with a live spatial investigation canvas where every wallet, bridge, mixer, and CEX off-ramp renders visually with provenance badges.',
-          contract: 'Subscribes to GET /api/cases/{id}/stream (SSE) and sends commands via POST /api/cases/{id}/steer.'
-        }
+        details: {"stack": "Next.js · React Flow · EventSource", "role": "Follow a claim from the graph back to the transaction.", "contract": "POST /api/cases • POST /api/cases/{id}/steer"}
       },
       {
-        id: 'n_steer', x: 100, y: 375, w: 280, h: 170, accent: 'ui', badge: 'HUMAN-IN-LOOP',
-        title: { ua: 'Spatial Steering (Клік по вузлу)', en: 'Spatial Steering (Node Click)' },
+        id: "n_loop", x: 550, y: 130, w: 340, h: 210, accent: "harness", badge: "02 · PYTHON",
+        title: {"ua": "Цикл обирає дію", "en": "Choose the next action"},
         bullets: {
-          ua: [
-            '<code>Deep-Dive Branch</code> — пріоритет гілки',
-            '<code>Resolve Bridge</code> — пробити інший чейн',
-            '<code>Score Mixer</code> — Tornado Cash евристики',
-            '<code>Run OSINT</code> / <code>Prune Sink</code>'
-          ],
-          en: [
-            '<code>Deep-Dive Branch</code> — prioritize node',
-            '<code>Resolve Bridge</code> — trace target chain',
-            '<code>Score Mixer</code> — Tornado Cash heuristics',
-            '<code>Run OSINT</code> / <code>Prune Sink</code>'
-          ]
+          ua: ["Спочатку перевірити хеш і отримати переказ", "Команда людини має пріоритет", "Інакше Grok обирає гілку та інструмент", "Межі — 6 переходів, 12 кроків, 45 секунд"],
+          en: ["Validate the hash and load the first transfer", "Take the investigator’s command first", "Otherwise Grok picks a branch and a tool", "Limits of 6 hops, 12 steps and 45 seconds"]
         },
-        details: {
-          stack: 'NodeInspector.tsx → POST /api/cases/{id}/steer',
-          role: 'Human investigator clicks directly on any node in the graph to redirect the agent loop, prune exchange noise, or trigger targeted OSINT/demixing without typing hex addresses.',
-          contract: '{ "action": "deep_dive" | "resolve_bridge" | "score_mixer" | "osint" | "prune", "node_id": "0x..." }'
-        }
+        details: {"stack": "FastAPI · LLMProvider · Grok Fast and Reasoning", "role": "Stop when the queue is empty, the token or cost cap is reached or calls repeat without progress. Keep partial results.", "contract": "Keep the prompt and tool schemas stable. Append errors and results."}
       },
       {
-        id: 'n_dossier', x: 100, y: 585, w: 280, h: 165, accent: 'audit', badge: 'OUTPUT',
-        title: { ua: 'Court-Ready Case Dossier', en: 'Court-Ready Case Dossier' },
+        id: "n_engine", x: 990, y: 130, w: 340, h: 210, accent: "engine", badge: "03 · TOOLS",
+        title: {"ua": "Python виконує дію", "en": "Run the selected action"},
         bullets: {
-          ua: [
-            'Експорт у <code>PDF / Markdown / JSON</code>',
-            'Хронологія з клікабельними tx hashes',
-            'Шаблон <code>CEX Emergency Freeze Request</code>',
-            'Посилання на <code>Langfuse Audit Trail</code>'
-          ],
-          en: [
-            'Export to <code>PDF / Markdown / JSON</code>',
-            'Chronological table with clickable tx proofs',
-            'Pre-filled <code>CEX Emergency Freeze Request</code>',
-            'Direct <code>Langfuse Audit Trail</code> link'
-          ]
+          ua: ["Перевірити права, справу й аргументи", "Прочитати перекази, баланс або мітки", "Або додати вузол, зв’язок чи нотатку", "Правка не може переписати джерело"],
+          en: ["Validate permissions, case and arguments", "Read transfers, opening balance or labels", "Or edit a node, edge or note", "Edits preserve the original source"]
         },
-        details: {
-          stack: 'backend/dossier/generator.py + DossierModal.tsx',
-          role: 'Turns the verified EvidenceGraph into an actionable legal/compliance artifact ready for law enforcement or exchange freeze desks.',
-          contract: 'Every sentence citing [EV-XX] is validated by Citation Verifier against real on-chain records.'
-        }
+        details: {"stack": "Python · Routescan · local attribution tags", "role": "Treat external content as data. Return a page and cursor or an explicit error.", "contract": "fetch_transfers · trace_inbound · lookup_attribution · llm_mutate_graph"}
       },
       {
-        id: 'n_api', x: 455, y: 145, w: 265, h: 165, accent: 'harness', badge: 'BACKEND',
-        title: { ua: 'FastAPI + SSE Event Bus', en: 'FastAPI + SSE Event Bus' },
+        id: "n_graph", x: 990, y: 416, w: 340, h: 210, accent: "engine", badge: "04 · SQLITE",
+        title: {"ua": "Один стан справи", "en": "Save the case"},
         bullets: {
-          ua: [
-            '<code>POST /api/cases</code> — запуск розслідування',
-            '<code>GET /stream</code> — живі <code>graph_patch</code>',
-            '<code>POST /steer</code> — черга команд юзера',
-            '<code>GET /dossier</code> — генерація досьє'
-          ],
-          en: [
-            '<code>POST /api/cases</code> — start case',
-            '<code>GET /stream</code> — live <code>graph_patch</code>',
-            '<code>POST /steer</code> — human interrupt queue',
-            '<code>GET /dossier</code> — compile dossier'
-          ]
+          ua: ["<code>cases</code> — граф, черга, бюджет, режими й історія", "<code>attribution_tags</code> — мітки з джерелом і датою", "<code>api_cache</code> — копії відповідей оглядачів", "Зберегти автора й статус кожного запису"],
+          en: ["<code>cases</code> holds graph, queue, budget, policy and history", "<code>attribution_tags</code> holds dated, sourced labels", "<code>api_cache</code> holds explorer responses", "Record origin and status for every entry"]
         },
-        details: {
-          stack: 'Python 3.12, FastAPI, asyncio, Pydantic v2, Server-Sent Events',
-          role: 'Orchestrates async agent runs and streams granular step_log, graph_patch, and hypothesis_added events to the UI with zero polling.',
-          contract: 'SSE event types: step_log | graph_patch | hypothesis_added | status_change | dossier_ready'
-        }
+        details: {"stack": "SQLite · one serializable state per investigation", "role": "The graph and report read the same records. Cached API responses alone cannot replay a model decision.", "contract": "provenance • verification_status • warnings"}
       },
       {
-        id: 'n_harness', x: 455, y: 345, w: 265, h: 220, accent: 'harness', badge: 'GROK + ANY LLM',
-        title: { ua: 'Agent Harness (Pluggable Brain)', en: 'Agent Harness (Pluggable Brain)' },
+        id: "n_steer", x: 550, y: 416, w: 340, h: 210, accent: "harness", badge: "05 · SSE",
+        title: {"ua": "Оновлення графа", "en": "Update the graph"},
         bullets: {
-          ua: [
-            '<strong>Дефолт (v1):</strong> Grok API (Fast + Reasoning)',
-            '<strong>Будь-які API:</strong> <code>LLMProvider</code> (OpenAI/Claude/Gemini/OpenRouter)',
-            '<strong>v2-ready:</strong> <code>AgentBrain</code> + MCP → підключення <code>Codex / Claude Code / Antigravity</code> як main',
-            'Працює поверх стислого стану (&lt;2k токенів)',
-            'Авто-зупинка на CEX / DEX liquidity sinks'
-          ],
-          en: [
-            '<strong>Default (v1):</strong> Grok API (Fast + Reasoning)',
-            '<strong>Any API Model:</strong> <code>LLMProvider</code> (OpenAI/Claude/Gemini/OpenRouter)',
-            '<strong>v2-ready:</strong> <code>AgentBrain</code> + MCP → plug in <code>Codex / Claude Code / Antigravity</code> as main',
-            'Operates on compact semantic state (&lt;2k tokens)',
-            'Auto-halts on CEX / DEX liquidity sinks'
-          ]
+          ua: ["Надіслати збережену зміну через SSE", "Пунктир позначає гіпотезу", "Deep Dive · Prune · Pin", "Зміни режимів діють із наступного кроку"],
+          en: ["Stream the saved change over SSE", "Draw hypotheses with dashed lines", "Deep Dive · Prune · Pin", "Apply policy changes at the next step"]
         },
-        details: {
-          stack: 'v1: LLMProvider (Grok default + any OpenAI/Anthropic/Gemini/OpenRouter API) | v2: ExternalAgentBrain via MCP (Codex, Claude Code, Antigravity) + Multi-Agent Swarm (Coordinator + ChainTracer / BridgeMixer / OSINT / Skeptic sub-agents)',
-          role: 'Strictly decouples the Agent Brain from the Deterministic Forensics Engine & EvidenceGraph. Because all state lives in the shared SQLite EvidenceGraph (not private chat history) with actor_id on every GraphPatch/SSE event, scaling to parallel specialist sub-agents or plugging in external coding agents requires zero rewrite.',
-          contract: 'AgentBrain protocol + GraphPatch(actor_id="lead_agent" | "tracer_avax" | "osint_agent" | "skeptic")'
-        }
+        details: {"stack": "FastAPI · SSE · React Flow", "role": "Deep Dive moves a branch to the front of the queue. Prune skips it. Pin includes the selected record in the report.", "contract": "GET /api/cases/{id}/stream • PATCH /api/runtime-policy with case_id"}
       },
       {
-        id: 'n_verifier', x: 455, y: 595, w: 265, h: 155, accent: 'audit', badge: 'SOFT / STRICT / OFF',
-        title: { ua: 'Citation Verifier + RuntimePolicy', en: 'Citation Verifier + RuntimePolicy' },
+        id: "n_dossier", x: 110, y: 416, w: 340, h: 210, accent: "audit", badge: "06 · EXPORT",
+        title: {"ua": "Звіт із посиланнями", "en": "Review the report"},
         bullets: {
-          ua: [
-            '<strong>Дефолт:</strong> <code>soft</code> + <code>advisory</code> (не блокує)',
-            'Гарячі перемикачі: <code>PATCH /runtime-policy</code>',
-            'Зберігає <code>provenance</code> + <code>verification_status</code>',
-            '<code>Langfuse @observe()</code> на кожному кроці'
-          ],
-          en: [
-            '<strong>Default:</strong> <code>soft</code> + <code>advisory</code> (non-blocking)',
-            'Hot-toggle switches: <code>PATCH /runtime-policy</code>',
-            'Preserves <code>provenance</code> + <code>verification_status</code>',
-            '<code>Langfuse @observe()</code> on every turn'
-          ]
+          ua: ["Показати факти, гіпотези й відкриті питання", "Підставити суми з джерел цієї справи", "Позначити неперевірені посилання", "Експорт у Markdown або JSON"],
+          en: ["Show observations, hypotheses and open questions", "Fill amounts from this case’s records", "Flag unverified citations", "Export Markdown or JSON"]
         },
-        details: {
-          stack: 'backend/config/runtime_policy.py + backend/harness/verifier.py + Langfuse SDK',
-          role: 'Switches Graph Engine (hybrid/deterministic/llm_direct), Citation Verifier (soft/strict/off), Auto Pruning (on/off), and Reasoning Validation (advisory/blocking/off) on the fly without context loss.',
-          contract: 'Every node, edge, and citation tracks provenance (deterministic_engine | llm_direct | human_steer) and verification_status (verified | advisory_warning | unverified | bypassed).'
-        }
+        details: {"stack": "Grok Reasoning · Python citation checks", "role": "Show the stop reason. Keep a redacted step trace with timing, token counts, errors and cost.", "contract": "GET /api/cases/{id}/dossier • case_id + ev_id + kind"}
       },
       {
-        id: 'n_engine', x: 795, y: 145, w: 295, h: 245, accent: 'engine', badge: 'HYBRID CORE',
-        title: { ua: 'Forensics Engine (Hybrid Default)', en: 'Forensics Engine (Hybrid Default)' },
+        id: "u0", x: 100, y: 806, w: 266, h: 175, accent: "engine", badge: "EV-01",
+        title: {"ua": "500 ETH", "en": "500 ETH"},
         bullets: {
-          ua: [
-            '<strong>Hybrid default:</strong> Python-тули + прямий запис LLM',
-            '<strong>DeFi Semantic Units</strong> (AMLGuard): згортає DEX/мости',
-            '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
-            '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
-            '<strong>Reasoning Validation:</strong> <code>advisory</code> попередження',
-            '<strong>Auto Pruning:</strong> <code>on</code> / <code>off</code> на CEX sink'
-          ],
-          en: [
-            '<strong>Hybrid default:</strong> Python tools + direct LLM writes',
-            '<strong>DeFi Semantic Units</strong> (AMLGuard): unpack DEX/bridge',
-            '<strong>Taint Engine:</strong> Pre-credit balance · mixed_funds',
-            '<strong>Wallet Clustering:</strong> Gas-funder + CEX deposit reuse',
-            '<strong>Reasoning Validation:</strong> <code>advisory</code> warnings',
-            '<strong>Auto Pruning:</strong> <code>on</code> / <code>off</code> on CEX sinks'
-          ]
-        },
-        details: {
-          stack: 'Python 3.12, httpx (async), deterministic algorithms + direct LLM graph ops',
-          role: 'Runs 10 deterministic forensic tools and allows direct LLM graph mutations in hybrid/llm_direct modes while preserving provenance and emitting non-blocking Python warnings.',
-          contract: 'Returns EvidenceRecords + GraphPatch with provenance, verification_status, and optional advisory warnings.'
+          ua: ["Відкрити перший переказ", "Баланс до нього — 0 wei", "ObservedFact"],
+          en: ["Open the first transfer", "Prior balance of 0 wei", "ObservedFact"]
         }
       },
       {
-        id: 'n_graph', x: 795, y: 430, w: 295, h: 320, accent: 'engine', badge: 'SQLITE WAL',
-        title: { ua: 'EvidenceGraph + Speed Cache', en: 'EvidenceGraph + Speed Cache' },
+        id: "u1", x: 425, y: 806, w: 266, h: 175, accent: "engine", badge: "EV-02",
+        title: {"ua": "5 ETH", "en": "5 ETH"},
         bullets: {
-          ua: [
-            '<strong>Table 1 · <code>cases</code>:</strong> вузли, ребра, <code>EV-ID</code>, гіпотези',
-            '<strong>Table 2 · <code>attribution_tags</code>:</strong> локальний індекс &lt;1ms',
-            '<strong>Table 3 · <code>api_cache</code>:</strong> read-through кеш API',
-            'Повна страховка від 429 rate-limit і Wi-Fi',
-            'Self-hosted: 100% суверенітет даних (B2G)'
-          ],
-          en: [
-            '<strong>Table 1 · <code>cases</code>:</strong> nodes, edges, <code>EV-ID</code>, hypotheses',
-            '<strong>Table 2 · <code>attribution_tags</code>:</strong> &lt;1ms local index',
-            '<strong>Table 3 · <code>api_cache</code>:</strong> read-through API cache',
-            'Bulletproof against 429 rate limits & venue Wi-Fi',
-            'Self-hosted: 100% data sovereignty (B2G)'
-          ]
-        },
-        details: {
-          stack: 'SQLite (WAL mode) — single portable file backend/data/chainsnitch.db',
-          role: 'Stores verified investigation state, local attribution database, and cached explorer responses so Hero Cases run reliably even on congested hackathon Wi-Fi.',
-          contract: 'Schema: Node(id, chain, entity, risk, taint, status), Edge(ev_id, src, dst, asset, amount, kind, score).'
+          ua: ["Deep Dive на першій адресі", "Інший отримувач мав 0 wei", "ObservedFact"],
+          en: ["Deep Dive on the first address", "Second recipient had 0 wei", "ObservedFact"]
         }
       },
       {
-        id: 'n_chains', x: 1170, y: 135, w: 350, h: 140, accent: 'chain', badge: 'MULTI-CHAIN',
-        title: { ua: 'Multi-Chain Fetchers (ETH / AVAX / BTC)', en: 'Multi-Chain Fetchers (ETH / AVAX / BTC)' },
+        id: "u2", x: 750, y: 806, w: 266, h: 175, accent: "chain", badge: "EV-03",
+        title: {"ua": "750 ETH", "en": "750 ETH"},
         bullets: {
-          ua: [
-            '<strong>ETH / ARB / BASE:</strong> Etherscan API V2 (free)',
-            '<strong>Avalanche C-Chain (Team1!):</strong> Routescan / AvaCloud',
-            '<strong>Bitcoin (UTXO):</strong> <code>mempool.space/api</code>'
-          ],
-          en: [
-            '<strong>ETH / ARB / BASE:</strong> Etherscan API V2 (free)',
-            '<strong>Avalanche C-Chain (Team1!):</strong> Routescan / AvaCloud',
-            '<strong>Bitcoin (UTXO):</strong> <code>mempool.space/api</code>'
-          ]
-        },
-        details: {
-          stack: 'Etherscan V2, Routescan Snowtrace API (free for AVAX 43114), Mempool.space API',
-          role: 'Unified async chain adapter normalizing EVM and UTXO transfers into a single Transfer model.',
-          contract: 'Note: Etherscan V2 free tier excludes Avalanche (43114), so Routescan/AvaCloud is used specifically for Team1 Avalanche support.'
+          ua: ["Знову перший отримувач", "Було 32 103 411 039 000 wei", "Hypothesis · mixed_funds"],
+          en: ["Back to the first recipient", "Prior 32,103,411,039,000 wei", "Hypothesis · mixed_funds"]
         }
       },
       {
-        id: 'n_bridges', x: 1170, y: 305, w: 350, h: 145, accent: 'chain', badge: 'CROSS-CHAIN',
-        title: { ua: 'Cross-Chain & Mixer Resolvers', en: 'Cross-Chain & Mixer Resolvers' },
+        id: "u3", x: 1075, y: 806, w: 266, h: 175, accent: "audit", badge: "REVIEW",
+        title: {"ua": "Що доведено?", "en": "What is known?"},
         bullets: {
-          ua: [
-            '<strong>THORChain Midgard API:</strong> нативні ETH ↔ BTC ↔ AVAX',
-            '<strong>Wormholescan & LayerZero Scan:</strong> EVM мости',
-            '<strong>Tornado Cash Logs:</strong> пули 0.1 / 1 / 10 / 100 ETH'
-          ],
-          en: [
-            '<strong>THORChain Midgard API:</strong> native ETH ↔ BTC ↔ AVAX',
-            '<strong>Wormholescan & LayerZero Scan:</strong> EVM bridges',
-            '<strong>Tornado Cash Logs:</strong> 0.1 / 1 / 10 / 100 ETH pools'
-          ]
-        },
-        details: {
-          stack: 'THORChain Midgard (/v2/actions?txid=...), Wormholescan API, LayerZero Scan, LI.FI status',
-          role: 'Implements ABCTracer-style cross-chain leg correlation and Tornado Cash probabilistic exit scoring.',
-          contract: 'Links inbound Chain A deposit directly to outbound Chain B recipient with exact fee/time delta.'
+          ua: ["Видно три перекази", "Подальша частка невідома", "Pin → відкрити джерело"],
+          en: ["Three recorded transfers", "Onward share unknown", "Pin → open the source"]
         }
       },
       {
-        id: 'n_tags', x: 1170, y: 480, w: 350, h: 135, accent: 'data', badge: 'VIENNA OSS',
-        title: { ua: 'GraphSense TagPacks + OFAC SDN', en: 'GraphSense TagPacks + OFAC SDN' },
+        id: "policy", x: 1720, y: 126, w: 510, h: 238, accent: "harness", badge: "RUNTIME POLICY",
+        title: {"ua": "Чотири незалежні перемикачі", "en": "Four independent switches"},
         bullets: {
-          ua: [
-            '<code>graphsense-tagpacks</code> (Відень / ABC Research)',
-            '<code>OFAC SDN</code> санкційні гаманці (Tornado, Lazarus)',
-            '<code>etherscan-labels</code> (біржі, мости, роутери)'
-          ],
-          en: [
-            '<code>graphsense-tagpacks</code> (Vienna / ABC Research)',
-            '<code>OFAC SDN</code> sanctioned wallets (Tornado, Lazarus)',
-            '<code>etherscan-labels</code> (CEXs, bridges, routers)'
-          ]
-        },
-        details: {
-          stack: 'Open-source YAML/JSON ingested into SQLite at setup',
-          role: 'Provides open, provenance-backed attribution without paying $100k/yr for Chainalysis.',
-          contract: 'Every label carries source_uri and category (exchange, mixer, sanctioned, bridge, exploiter).'
+          ua: ["Граф · <strong>hybrid</strong> / deterministic / llm_direct", "Цитати · <strong>soft</strong> / strict / off", "Зупинка на біржі · <strong>on</strong> / off", "Висновки · <strong>advisory</strong> / blocking / off", "Режим діє лише в поточній справі. Історія зберігається."],
+          en: ["Graph · <strong>hybrid</strong> / deterministic / llm_direct", "Citations · <strong>soft</strong> / strict / off", "Exchange pruning · <strong>on</strong> / off", "Reasoning · <strong>advisory</strong> / blocking / off", "Changes apply to this case only. Prior records stay intact."]
         }
       },
       {
-        id: 'n_osint', x: 1170, y: 645, w: 350, h: 115, accent: 'data', badge: 'SPONSOR OSINT',
-        title: { ua: 'Off-Chain OSINT (Olostep / Apify)', en: 'Off-Chain OSINT (Olostep / Apify)' },
+        id: "checks", x: 1720, y: 392, w: 510, h: 237, accent: "audit", badge: "EXAMPLE",
+        title: {"ua": "Помилка в посиланні", "en": "A mistyped citation"},
         bullets: {
-          ua: [
-            'Пошук адрес у X/Twitter, Chainabuse, GitHub, ENS',
-            'Поєднує ончейн-слід із реальним вебом (як ZachXBT)'
-          ],
-          en: [
-            'Checks X/Twitter, Chainabuse, GitHub, ENS mentions',
-            'Fuses on-chain trail with real-world web intel (ZachXBT-style)'
-          ]
-        },
-        details: {
-          stack: 'Olostep API or Apify Actors (Hackathon Sponsors)',
-          role: 'Enriches high-interest suspect wallets with off-chain reports, scam threads, and public identity clues.',
-          contract: 'Returns cleaned markdown snippets + verified source URLs attached to the node.'
-        }
-      },
-
-      // --- FRAME 2: USER EXPERIENCE <-> UNDER THE HOOD ---
-      {
-        id: 'u1', x: 100, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 01',
-        title: { ua: 'Вхід: TX Hash або Hero Case', en: 'Entry: TX Hash or Hero Case' },
-        bullets: {
-          ua: [
-            'Вставляє tx hash, адресу або текст',
-            'Або тисне 1 із 3 готових Hero Cases',
-            'Обирає <code>Autonomous</code> або <code>Co-Pilot</code>'
-          ],
-          en: [
-            'Pastes tx hash, address, or text brief',
-            'Or clicks 1 of 3 replay cases',
-            'Picks <code>Autonomous</code> or <code>Co-Pilot</code>'
-          ]
+          ua: ["У звіті є EV-01, EV-02 та EV-3 замість EV-03.", "<strong>soft</strong> залишає перші два й позначає помилку.", "<strong>strict</strong> відхиляє звіт.", "<strong>off</strong> залишає чернетку з позначкою bypassed.", "Права, межі справи та бюджет діють завжди."],
+          en: ["The report cites EV-01, EV-02 and EV-3 instead of EV-03.", "<strong>soft</strong> retains the first two and flags the mismatch.", "<strong>strict</strong> rejects the report.", "<strong>off</strong> marks the draft bypassed.", "Permissions, case boundaries and budgets always apply."]
         }
       },
       {
-        id: 'u2', x: 395, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 02',
-        title: { ua: 'Живий граф оживає на очах', en: 'Live Graph Streams In' },
-        bullets: {
-          ua: [
-            'Зліва: живі кроки думок Grok',
-            'По центру: з’являються вузли й суми',
-            'DEX-свопи згорнуті в чисті картки'
-          ],
-          en: [
-            'Left: live Grok reasoning steps',
-            'Center: nodes & flows draw live',
-            'DEX swaps collapsed into clean cards'
-          ]
-        }
-      },
-      {
-        id: 'u3', x: 690, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 03',
-        title: { ua: 'Кросчейн, Міксери, Алерти', en: 'Cross-Chain, Mixers & Alerts' },
-        bullets: {
-          ua: [
-            'Бачить стрибок ETH → AVAX / BTC',
-            'Червоні бейджі OFAC / Tornado Cash',
-            'Пунктирні гіпотези виходів (score 82/100)'
-          ],
-          en: [
-            'Sees ETH → AVAX / BTC jump live',
-            'Red OFAC / Tornado Cash badges',
-            'Dashed mixer exit hypotheses (score 82/100)'
-          ]
-        }
-      },
-      {
-        id: 'u4', x: 985, y: 1000, w: 255, h: 165, accent: 'ui', badge: 'USER · 04',
-        title: { ua: 'Клік по вузлу = Керування', en: 'Click Node = Spatial Steer' },
-        bullets: {
-          ua: [
-            'Відкривається правий Inspector',
-            'Тисне <code>Deep-Dive</code> / <code>OSINT</code> / <code>Prune</code>',
-            'Агент миттєво перемикає фокус'
-          ],
-          en: [
-            'Right Inspector drawer opens',
-            'Clicks <code>Deep-Dive</code> / <code>OSINT</code> / <code>Prune</code>',
-            'Agent pivots immediately on canvas'
-          ]
-        }
-      },
-      {
-        id: 'u5', x: 1280, y: 1000, w: 255, h: 165, accent: 'audit', badge: 'USER · 05',
-        title: { ua: 'Експорт Досьє + Freeze', en: 'Export Dossier + Freeze' },
-        bullets: {
-          ua: [
-            'Тисне <code>Export Case Dossier</code>',
-            'Отримує PDF/MD з клікабельними tx',
-            'Готовий лист-запит на заморозку CEX'
-          ],
-          en: [
-            'Clicks <code>Export Case Dossier</code>',
-            'Gets PDF/MD with clickable tx proofs',
-            'Ready CEX Emergency Freeze letter'
-          ]
-        }
-      },
-      // Bottom Swimlane (Under the Hood)
-      {
-        id: 'b1', x: 100, y: 1225, w: 255, h: 175, accent: 'engine', badge: 'ENGINE · 01',
-        title: { ua: 'Intake + Seed + TagPacks', en: 'Intake + Seed + TagPacks' },
-        bullets: {
-          ua: [
-            'Regex визначає чейн (ETH/AVAX/BTC)',
-            'Тягне seed tx (+ перевірка SQLite кешу)',
-            'Миттєвий матч у <code>attribution_tags</code>'
-          ],
-          en: [
-            'Regex detects chain (ETH/AVAX/BTC)',
-            'Fetches seed tx (+ SQLite cache check)',
-            'Instant match in <code>attribution_tags</code>'
-          ]
-        }
-      },
-      {
-        id: 'b2', x: 395, y: 1225, w: 255, h: 175, accent: 'harness', badge: 'ENGINE · 02',
-        title: { ua: 'Grok Loop + Semantic DSU', en: 'Grok Loop + Semantic DSU' },
-        bullets: {
-          ua: [
-            'Grok Fast обирає вузол із Frontier Queue',
-            'Python перевіряє попередній баланс',
-            'Стрімить <code>EV-xx</code> патч через SSE'
-          ],
-          en: [
-            'Grok Fast picks top Frontier node',
-            'Python checks the opening balance',
-            'Streams <code>EV-xx</code> patch via SSE'
-          ]
-        }
-      },
-      {
-        id: 'b3', x: 690, y: 1225, w: 255, h: 175, accent: 'chain', badge: 'ENGINE · 03',
-        title: { ua: 'Midgard + Tornado Scorer', en: 'Midgard + Tornado Scorer' },
-        bullets: {
-          ua: [
-            'THORChain Midgard / Wormhole матчинг',
-            'Mixer Scorer: Δt + gas + relayer + FIFO',
-            'Auto-Sink Pruning гальмує на CEX/DEX'
-          ],
-          en: [
-            'THORChain Midgard / Wormhole match',
-            'Mixer Scorer: Δt + gas + relayer + FIFO',
-            'Auto-Sink Pruning halts on CEX/DEX'
-          ]
-        }
-      },
-      {
-        id: 'b4', x: 985, y: 1225, w: 255, h: 175, accent: 'data', badge: 'ENGINE · 04',
-        title: { ua: 'Interrupt Queue + OSINT', en: 'Interrupt Queue + OSINT' },
-        bullets: {
-          ua: [
-            '<code>/steer</code> вклинюється в цикл агента',
-            'Olostep/Apify шукає адресу у вебі',
-            'Нові докази додаються в граф наживо'
-          ],
-          en: [
-            '<code>/steer</code> preempts agent frontier',
-            'Olostep/Apify scrapes web mentions',
-            'New evidence patches graph live'
-          ]
-        }
-      },
-      {
-        id: 'b5', x: 1280, y: 1225, w: 255, h: 175, accent: 'audit', badge: 'ENGINE · 05',
-        title: { ua: 'Citation Verifier + Langfuse', en: 'Citation Verifier + Langfuse' },
-        bullets: {
-          ua: [
-            'Grok Reasoning пише summary по <code>[EV-xx]</code>',
-            'Verifier перевіряє кожен ID у SQLite',
-            'Прикріплює Langfuse Trace URL'
-          ],
-          en: [
-            'Grok Reasoning writes summary via <code>[EV-xx]</code>',
-            'Verifier asserts every ID in SQLite',
-            'Attaches Langfuse Trace URL'
-          ]
-        }
-      },
-
-      // --- FRAME 3: ZERO-HALLUCINATION & 10 TOOLS ---
-      {
-        id: 'z1', x: 1720, y: 135, w: 315, h: 165, accent: 'engine', badge: 'STEP 1 · HYBRID',
-        title: { ua: '1. Hybrid Graph + Provenance', en: '1. Hybrid Graph + Provenance' },
-        bullets: {
-          ua: [
-            'Python карбує <code>EV-01..N</code> (цілі wei/sat)',
-            'У <code>hybrid</code> LLM теж може змінювати граф',
-            'Кожен запис має <code>provenance</code> та статус'
-          ],
-          en: [
-            'Python mints <code>EV-01..N</code> (integer wei/sat)',
-            'In <code>hybrid</code> LLM can mutate graph directly',
-            'Every item keeps <code>provenance</code> & status'
-          ]
-        }
-      },
-      {
-        id: 'z2', x: 2085, y: 135, w: 315, h: 165, accent: 'harness', badge: 'STEP 2 · ADVISORY',
-        title: { ua: '2. Grok + Non-Blocking Checks', en: '2. Grok + Non-Blocking Checks' },
-        bullets: {
-          ua: [
-            'Стислий стан + прямі граф-тули',
-            '<code>advisory</code> попередження без блокування',
-            'Перемикачі на льоту без втрати контексту'
-          ],
-          en: [
-            'Compact state + direct graph tools',
-            '<code>advisory</code> warnings without blocking',
-            'Hot-toggle layers without context loss'
-          ]
-        }
-      },
-      {
-        id: 'z3', x: 2450, y: 135, w: 310, h: 165, accent: 'audit', badge: 'STEP 3 · VERIFY',
-        title: { ua: '3. Verifier (soft | strict | off)', en: '3. Verifier (soft | strict | off)' },
-        bullets: {
-          ua: [
-            '<code>soft</code> (default): підставляє валідні, не ламає досьє',
-            '<code>strict</code>: відхиляє все досьє на 1 помилці',
-            'Evals визначать цінність кожної прослойки'
-          ],
-          en: [
-            '<code>soft</code> (default): hydrates valid IDs, never breaks',
-            '<code>strict</code>: fails closed on any bad ID',
-            'Evals empirically validate each guardrail'
-          ]
-        }
-      },
-      {
-        id: 'n_tools10', x: 1720, y: 345, w: 540, h: 455, accent: 'engine', badge: '10 TOOLS',
-        title: { ua: '10 детермінованих форензик-тулів', en: '10 Deterministic Forensic Tools' },
-        customHtml: () => {
-          const items = [
-            ['1. fetch_transfers', 'ETH/ARB/BASE + AVAX (Routescan) + BTC'],
-            ['2. unpack_defi_semantics', 'AMLGuard DSU: Swap / Bridge / Mixer'],
-            ['3. resolve_crosschain_hop', 'THORChain Midgard / Wormhole / LayerZero'],
-            ['4. trace_inbound', 'Opening balance · mixed_funds'],
-            ['5. cluster_wallets', 'Gas-funder link + CEX deposit + UTXO CIOH'],
-            ['6. score_mixer_exits', 'Tornado Δt + Gas Price + Relayer + FIFO'],
-            ['7. lookup_attribution', 'SQLite: GraphSense TagPacks + OFAC (<1ms)'],
-            ['8. osint_investigate', 'Olostep / Apify: X, Chainabuse, ENS, GitHub'],
-            ['9. prune_or_tag_node', 'Auto-halt on CEX / DEX liquidity sinks'],
-            ['10. compile_case_dossier', 'Dossier + Freeze Request + Langfuse URL']
-          ];
-          return `<div class="tool-grid">${items.map(([n,d]) => `<div class="tool-pill"><div class="t-name">${n}</div><div class="t-desc">${d}</div></div>`).join('')}</div>`;
-        }
-      },
-      {
-        id: 'n_schema', x: 2295, y: 345, w: 465, h: 455, accent: 'harness', badge: 'JSON CONTRACT',
-        title: { ua: 'EvidenceGraph + SSE Contract', en: 'EvidenceGraph + SSE Contract' },
+        id: "patch", x: 2270, y: 126, w: 490, h: 503, accent: "engine", badge: "JSON",
+        title: {"ua": "Фрагмент зміни графа", "en": "Graph update excerpt"},
         customHtml: () => `<pre>{
-  "case_id": "cs_98f2a1",
-  "nodes": [{
-    "id": "eth:0x7a1...c9",
-    "chain": "ethereum | avalanche | bitcoin",
-    "entity": "Tornado Cash 10 ETH",
-    "source": "GraphSense TagPack / OFAC",
-    "risk": "critical | high | sink | neutral",
-    "taint_pct": 94.2,
-    "status": "frontier | expanded | pruned_sink",
-    "provenance": "deterministic_engine | llm_direct | human_steer",
-    "verification_status": "verified | advisory_warning | unverified | bypassed",
-    "actor_id": "lead_agent" // v2: tracer | osint | skeptic
-  }],
-  "edges": [{
-    "ev_id": "EV-04",
-    "tx_hash": "0x9f2e...81b",
-    "from": "eth:0x7a1...c9",
-    "to": "avax:0x4b0...22",
-    "kind": "transfer | swap | bridge | mixer_prob",
-    "asset": "USDC",
-    "amount_base_units": 162400000000,
-    "score": 96,
-    "timestamp": 1734520800
-  }],
-  "hypotheses": [{
-    "text": "Cash-out via Binance Hot Wallet [EV-09]",
-    "score": 91,
-    "evidence_ids": ["EV-04", "EV-09"]
-  }]
+  "case_id": "ronin",
+  "actor_id": "lead_agent",
+  "provenance": "deterministic_engine",
+  "verification_status": "unverified",
+  "movement": {
+    "verification_status": "verified",
+    "asset": "ETH",
+    "amount_wei": "750000000000000000000",
+    "opening_balance_wei": "32103411039000"
+  },
+  "tracing_edge": {
+    "ev_id": "EV-03",
+    "kind": "Hypothesis",
+    "reason": "mixed_funds",
+    "provenance": "deterministic_engine",
+    "verification_status": "unverified"
+  }
 }</pre>`
       },
-
-      // --- FRAME 4: 6-HOUR BUILD PLAN & DEMO VARIANTS ---
       {
-        id: 'n_sprint', x: 1720, y: 1000, w: 540, h: 400, accent: 'chain', badge: '12:00–18:00',
-        title: { ua: '6-годинний спринт (2 розробники + Grok Build)', en: '6-Hour Build Sprint (2 Devs + Grok Build)' },
+        id: "sprint", x: 1720, y: 800, w: 510, h: 195, accent: "ui", badge: "6 HOURS",
+        title: {"ua": "Двоє розробників", "en": "Two developers"},
         bullets: {
-          ua: [
-            '<strong>12:00–12:45 · Contract Lock:</strong> фіксуємо JSON-схему. Dev A: SQLite TagPacks/OFAC + фетчери (ETH/AVAX/THORChain). Dev B: Next.js + React Flow на мок-SSE.',
-            '<strong>12:45–14:30 · Core Loop + Canvas:</strong> Dev A: Grok Harness + 6 тулів + SSE. Dev B: кастомні вузли, AgentFeed, клікабельний Inspector.',
-            '<strong>14:30–15:30 · MVP INTEGRATION:</strong> зшиваємо бек + фронт. О 15:30 Hero Case уже реально біжить на Grok API!',
-            '<strong>15:30–17:00 · Prize Polish:</strong> Dev A: Tornado Scorer + Olostep OSINT + Langfuse + Dossier/Freeze. Dev B: Spatial Steering кнопки + Timeline + DossierModal.',
-            '<strong>17:00–17:30 · Cache Warmup:</strong> проганяємо 3 replay cases → SQLite кеш повний (0 ризику 429 на демо).',
-            '<strong>17:30–18:00 · Code Freeze + 3 репетиції</strong> 2-хвилинного демо з таймером.'
-          ],
-          en: [
-            '<strong>12:00–12:45 · Contract Lock:</strong> freeze JSON schema. Dev A: SQLite TagPacks/OFAC + ETH/AVAX/THORChain fetchers. Dev B: Next.js + React Flow on mock SSE.',
-            '<strong>12:45–14:30 · Core Loop + Canvas:</strong> Dev A: Grok Harness + 6 core tools + SSE. Dev B: custom nodes, AgentFeed, clickable Inspector.',
-            '<strong>14:30–15:30 · MVP INTEGRATION:</strong> wire real backend + frontend. Hero Case runs live on Grok API by 15:30!',
-            '<strong>15:30–17:00 · Prize Polish:</strong> Dev A: Tornado Scorer + Olostep OSINT + Langfuse + Dossier/Freeze. Dev B: Spatial Steering + Timeline + DossierModal.',
-            '<strong>17:00–17:30 · Cache Warmup:</strong> run all 3 replay cases so SQLite cache is warm (zero 429 risk during judging).',
-            '<strong>17:30–18:00 · Code Freeze + 3 timed rehearsals</strong> of the 2-minute live demo.'
-          ]
+          ua: ["12:00 · Узгодити приклад зміни графа й звіту", "До 15:30 · A — дані та Grok, B — граф і керування", "Разом перевірити змішаний баланс та хибну цитату", "17:30 · Зупинити зміни та прорепетирувати"],
+          en: ["12:00 · Agree on a graph update and report example", "By 15:30 · A connects data and Grok, B the graph and controls", "Check mixed funds and a bad citation together", "17:30 · Freeze changes and rehearse"]
         }
       },
       {
-        id: 'n_demo', x: 2295, y: 1000, w: 465, h: 400, accent: 'audit', badge: 'NO SLIDES · 2 MIN',
-        title: { ua: '3 варіанти живого демо (вибір під журі)', en: '3 Live Demo Variants (Tailor to Judge)' },
+        id: "demo", x: 2270, y: 800, w: 490, h: 195, accent: "audit", badge: "2 MIN",
+        title: {"ua": "Показ без слайдів", "en": "Demo without slides"},
         bullets: {
-          ua: [
-            '<strong>Варіант A · Ronin:</strong> 500 і 5 ETH на адреси з нульовим балансом. Повторні 750 ETH — mixed_funds. Окремий ETH → BTC swap.',
-            '<strong>Варіант B · vs Claude Code (Для SpaceXSI €1,500):</strong> поруч показати, як CLI-агент тоне у 10k транзакцій, а ChainSnitch на тому ж Grok чисто будує граф із Citation Verifier + Langfuse.',
-            '<strong>Варіант C · Judge Live Challenge (Для Team1 / CCV):</strong> 60с Hero Case + 60с «назвіть будь-яку адресу на ETH чи Avalanche C-Chain — проженемо прямо зараз».'
-          ],
-          en: [
-            '<strong>Variant A · Ronin:</strong> 500 and 5 ETH to zero-balance recipients. The later 750 ETH triggers mixed_funds. Show the independent ETH → BTC swap separately.',
-            '<strong>Variant B · vs Claude Code (SpaceXSI €1,500):</strong> contrast vanilla CLI agent choking on 10k txs vs ChainSnitch on the same Grok model with Citation Verifier + Langfuse.',
-            '<strong>Variant C · Judge Live Challenge (Team1 / CCV):</strong> 60s Hero Case + 60s "give us any ETH or Avalanche C-Chain address right now — let’s trace it live."'
-          ]
+          ua: ["0:00 · Перший хеш, потім Deep Dive до 5 ETH", "0:55 · Пояснити пунктир біля 750 ETH", "1:25 · Відкрити звіт і джерело", "Офлайн-показ позначити як запис"],
+          en: ["0:00 · Open the first hash, then Deep Dive to 5 ETH", "0:55 · Explain the dashed edge for 750 ETH", "1:25 · Open the report and its source", "Label offline playback as recorded"]
         }
-      }
+      },
     ];
 
-    /* ======================== CONNECTORS ======================== */
     const EDGES = [
-      // Frame 1 Architecture
-      { from: 'n_gui',     to: 'n_api',     label: 'SSE stream / cases' },
-      { from: 'n_steer',   to: 'n_api',     label: 'POST /steer', dashed: true },
-      { from: 'n_api',     to: 'n_harness', label: 'Agent loop' },
-      { from: 'n_harness', to: 'n_engine',  label: 'Tool calls' },
-      { from: 'n_engine',  to: 'n_graph',   label: 'Mutate EV-IDs' },
-      { from: 'n_graph',   to: 'n_harness', label: 'Compact state', dashed: true },
-      { from: 'n_harness', to: 'n_verifier',label: 'Cited draft' },
-      { from: 'n_verifier',to: 'n_dossier', label: '0-hallucination' },
-      { from: 'n_engine',  to: 'n_chains',  label: 'ETH / AVAX / BTC' },
-      { from: 'n_engine',  to: 'n_bridges', label: 'Midgard / Bridges' },
-      { from: 'n_engine',  to: 'n_tags',    label: 'TagPacks / OFAC' },
-      { from: 'n_engine',  to: 'n_osint',   label: 'Olostep / Apify', dashed: true },
-
-      // Frame 2 User <-> Engine
-      { from: 'u1', to: 'u2', label: '' },
-      { from: 'u2', to: 'u3', label: '' },
-      { from: 'u3', to: 'u4', label: '' },
-      { from: 'u4', to: 'u5', label: '' },
-      { from: 'b1', to: 'b2', label: '' },
-      { from: 'b2', to: 'b3', label: '' },
-      { from: 'b3', to: 'b4', label: '' },
-      { from: 'b4', to: 'b5', label: '' },
-      { from: 'u1', to: 'b1', label: 'POST', dashed: true },
-      { from: 'b2', to: 'u2', label: 'SSE', dashed: true },
-      { from: 'b3', to: 'u3', label: 'SSE', dashed: true },
-      { from: 'u4', to: 'b4', label: 'Steer', dashed: true },
-      { from: 'b5', to: 'u5', label: 'PDF/MD', dashed: true },
-
-      // Frame 3 Zero-Hallucination pipeline
-      { from: 'z1', to: 'z2', label: 'EV-IDs' },
-      { from: 'z2', to: 'z3', label: '[EV-XX]' }
+      {"from": "n_gui", "to": "n_loop", "label": "case"},
+      {"from": "n_loop", "to": "n_engine", "label": "action"},
+      {"from": "n_engine", "to": "n_graph", "label": "save"},
+      {"from": "n_graph", "to": "n_steer", "label": "patch"},
+      {"from": "n_steer", "to": "n_dossier", "label": "finish"},
+      {"from": "n_steer", "to": "n_loop", "label": "continue", "dashed": true},
+      {"from": "u0", "to": "u1", "label": "next"},
+      {"from": "u1", "to": "u2", "label": "next"},
+      {"from": "u2", "to": "u3", "label": "next"}
     ];
 
     /* ======================== MARKDOWN DOC CARDS ======================== */
     const DOC_CARDS = [
       {
-        id: 'doc_arch', x: 100, y: 1605, w: 850, h: 635,
+        id: 'doc_arch', x: 100, y: 1225, w: 850, h: 635,
         file: { ua: './product_architecture_and_demo.md', en: '../english/product_architecture_and_demo.md' },
         title: { ua: 'product_architecture_and_demo.md (UX + Архітектура)', en: 'product_architecture_and_demo.md (UX + Architecture)' }
       },
       {
-        id: 'doc_play', x: 990, y: 1605, w: 850, h: 635,
+        id: 'doc_play', x: 990, y: 1225, w: 850, h: 635,
         file: { ua: './chain_snitch_playbook.md', en: '../english/chain_snitch_playbook.md' },
         title: { ua: 'chain_snitch_playbook.md (Хакатон + План)', en: 'chain_snitch_playbook.md (Hackathon + Plan)' }
       },
       {
-        id: 'doc_test', x: 1880, y: 1605, w: 850, h: 635,
+        id: 'doc_test', x: 1880, y: 1225, w: 850, h: 635,
         file: { ua: './testing_and_evals.md', en: '../english/testing_and_evals.md' },
         title: { ua: 'testing_and_evals.md (Тести + Реальні кейси)', en: 'testing_and_evals.md (Tests + Real Cases)' }
       }
@@ -1245,7 +755,7 @@
 
     /* ======================== SIMPLE MARKDOWN RENDERER ======================== */
     function escapeHtml(s) {
-      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
     function inlineMd(s) {
       return escapeHtml(s)
@@ -1263,7 +773,7 @@
       const flushList = () => { if (inList) { out.push('</ul>'); inList = false; } };
       const flushTable = () => {
         if (!inTable) return;
-        const rows = tableRows.filter(r => !/^\|[\s:-]+\|$/.test(r.trim()));
+        const rows = tableRows.filter(r => !/^\|[\s:|-]+\|$/.test(r.trim()));
         if (rows.length) {
           let html = '<table><thead><tr>';
           const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
@@ -1445,22 +955,43 @@
         const res = await fetch(path + '?t=' + Date.now());
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
+        if (d.file[lang] !== path) return;
         docCache[key] = text;
         renderDocContent(d, text, true, `Live synced · ${path}`);
       } catch (err) {
+        if (d.file[lang] !== path) return;
+        const url = `http://127.0.0.1:8787/docs/${lang === 'ua' ? 'other' : 'english'}/architecture_board.html`;
         const fallbackMd = lang === 'ua'
-          ? `> **Браузер заблокував авто-читання \`${path}\` у режимі \`file://\` (CORS).**\n\n### Як підтягнути живі \`.md\` файли автоматично (2 варіанти):\n- **Варіант 1 (1 команда в терміналі):**\n\`\`\`bash\ncd docs && python3 -m http.server 8787\n\`\`\`\nІ відкрийте \`http://localhost:8787/architecture_board.html\` — усі \`.md\` файли підтягнуться автоматично!\n- **Варіант 2 (без сервера):** натисніть кнопку **«Load local file»** зверху цієї картки і виберіть файл \`${path}\`.\n\n---\n### Короткий зміст файлу\nУся архітектура, User Flow ↔ Engine Flow, 10 детермінованих тулів, 6-годинний план і 3 варіанти демо вже візуалізовані у фреймах **01–04** вище на цьому борді.`
-          : `> **Browser blocked automatic fetch of \`${path}\` over \`file://\` (CORS).**\n\n### How to live-load \`.md\` files automatically (2 options):\n- **Option 1 (1 terminal command):**\n\`\`\`bash\ncd docs && python3 -m http.server 8787\n\`\`\`\nThen open \`http://localhost:8787/architecture_board.html\` — all \`.md\` files load live!\n- **Option 2 (no server):** click **"Load local file"** above and select \`${path}\`.\n\n---\n### Summary\nThe full architecture, User ↔ Engine swimlanes, 10 deterministic tools, 6-hour build plan, and 3 demo variants are already visualized interactively in Frames **01–04** above.`;
-        renderDocContent(d, fallbackMd, false, `file:// mode · click Load local file or serve docs/`);
+          ? `Виберіть **Load local file** або з кореня проєкту запустіть
+
+    python3 -m http.server 8787 --bind 127.0.0.1
+
+Відкрийте [дошку](${url}).`
+          : `Choose **Load local file** or run this from the repository root
+
+    python3 -m http.server 8787 --bind 127.0.0.1
+
+Open the [board](${url}).`;
+        renderDocContent(d, fallbackMd, false, 'Load local file or serve repository');
       }
     }
 
     function renderDocContent(d, mdText, isLive, statusText) {
       const body = document.getElementById('body_' + d.id);
       const status = document.getElementById('status_' + d.id);
-      if (body) body.innerHTML = renderMarkdown(mdText);
+      if (body) {
+        body.innerHTML = renderMarkdown(mdText);
+        const base = new URL(d.file[lang], document.baseURI);
+        body.querySelectorAll('a[href]').forEach(a => {
+          const href = a.getAttribute('href');
+          if (!URL.canParse(href, base)) return a.removeAttribute('href');
+          const url = new URL(href, base);
+          if (['https:', 'http:', base.protocol].includes(url.protocol)) a.href = url.href;
+          else a.removeAttribute('href');
+        });
+      }
       if (status) {
-        status.innerHTML = `<span class="${isLive ? 'dot-live' : 'dot-fallback'}"></span>${statusText}`;
+        status.innerHTML = `<span class="${isLive ? 'dot-live' : 'dot-fallback'}"></span>${escapeHtml(statusText)}`;
       }
     }
 
@@ -1668,7 +1199,7 @@
     }
 
     function fitAll() {
-      const box = { x: 40, y: 20, w: 2800, h: 2290 };
+      const box = { x: 40, y: 20, w: 2800, h: 1910 };
       const vw = window.innerWidth - 60;
       const vh = window.innerHeight - 120;
       scale = Math.min(vw / box.w, vh / box.h);

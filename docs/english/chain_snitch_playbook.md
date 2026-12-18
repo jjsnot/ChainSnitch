@@ -1,11 +1,16 @@
-# ChainSnitch — Strategic Playbook for Winning Grok Build Hackathon Vienna
+# ChainSnitch · Demo plan and hackathon research
 
-> **Goal:** Win **1st Place Overall (€1,500)** by SpaceXSI AND the **Crypto Challenge (€500)** by Crypto Club Vienna & Team1 simultaneously = **€2,000**.
-> Core event rule: **"No pitch decks. No slideware. Just agents that work."** Everything comes down to a razor-sharp 2–3 minute live working demo.
+**Live demo without slides.** Start with the Ronin hash. Let the investigator pick a branch and show which question stays open after 750 ETH arrives. [Script and ownership](product_architecture_and_demo.md) · [Reference cases](testing_and_evals.md)
 
----
+## What to show the judges
 
-## 1. Hackathon Intelligence (Verified Luma Facts + Non-Obvious Insights)
+- **AI Agent.** Grok chooses the next action. The investigator steers. A bad citation leaves the rest of the report intact.
+- **Crypto.** Inspect the source of the amount and the opening balance. If the Avalanche example is ready, show Stars Arena separately.
+- **Fallback.** Label recorded playback. An explorer cache alone cannot run the model offline.
+
+## Background research
+
+The following planning notes cover future ideas and potential integrations. The specification defines the first release. Recheck API terms before use.
 
 ### Core Facts (`luma.com/spacexai-vienna`)
 - **Event Name:** Grok Build Hackathon Vienna (hosted by **SpaceXSI for Vienna**)
@@ -26,36 +31,7 @@
 - **Sponsors & Partners:** SpaceXSI, Mazed, Imploa AI, **Team1**, **Apify**, **Olostep**, Labyrinth Labs, Red Bull, **ABC Research**, **Daytona**, **Langfuse**, WU Ignite Ventures, *brutkasten* (media).
 - **Hosts:** Muhlis Olcay (CEO mazed.ai), Abdul Basit Banbhan (SpaceXSI Community Ambassador, Cognition Ambassador, AI MSc @ JKU), Daria Rybakova (Crypto Club Vienna).
 
-### 6 Non-Obvious Unfair Advantages
-
-1. **Team1 (Crypto Track co-host) = Avalanche's Global Builder Network (`team1.network`)!**
-   - Most crypto teams will only build for Ethereum or Solana.
-   - If ChainSnitch explicitly supports **cross-chain tracing including Avalanche C-Chain (AVAX)** (e.g., ETH ↔ AVAX or THORChain/Stargate bridge), Team1 judges will immediately take notice.
-   - *Critical technical gotcha:* **Etherscan API V2 does NOT include Avalanche C-Chain (`chainid=43114`) on its free tier!** Use free **Routescan (Snowtrace API)** or **AvaCloud Data API** for Avalanche C-Chain.
-
-2. **Vienna is Europe's Capital of Open-Source Crypto Forensics — and ABC Research is an Event Sponsor!**
-   - **GraphSense** — the world's flagship open-source blockchain forensics platform used by European law enforcement and researchers — was created right in Vienna (**AIT Austrian Institute of Technology**, Complexity Science Hub, spin-off **Iknaio**).
-   - Supporting the open **GraphSense TagPacks** YAML standard (attribution tags with provenance) and positioning ChainSnitch as *"an open, sovereign, verifiable agent layer instead of a $100k black-box Chainalysis contract"* hits home with Vienna's Web3/research judges.
-
-3. **Run Your Core Agent Harness on Grok Models!**
-   - It is literally the *Grok Build Hackathon* hosted by SpaceXSI (€1,500 main prize), with free on-site credits for all Grok models. Powering the agentic loop with Grok API is a no-brainer.
-
-4. **OSINT & Observability Sponsors Are in the Room:**
-   - **Apify / Olostep** — perfect as a single agent tool for **off-chain OSINT** (checking address mentions across X/Twitter, Chainabuse, scam reports, ENS/GitHub), just like ZachXBT does.
-   - **Langfuse** — trace every agent reasoning step, tool call, and citation. In forensics, frame this as a **"Forensic Audit Trail / Chain of Custody"**.
-
-5. **Zero "60-Second Loading Spinner" During Judging:**
-   - 90 minutes for dozens of teams means judges walk away if an agent stalls in silence.
-   - Stream the investigation graph **live in real time** (SSE / WebSocket): every 1–2 seconds, new nodes, entity tags (Mixer / Bridge / CEX / OFAC), transfer edges, and agent hypotheses appear live.
-   - *Hackathon Wi-Fi insurance:* add a transparent read-through cache for RPC/explorer responses so rate limits (429s) can never crash your live demo.
-
-6. **Dual-Prize Positioning:**
-   - **For €1,500 Main Prize (SpaceXSI):** *"Proof of why a domain-specific Agent Harness + spatial GUI + deterministic Evidence Graph crushes generic CLI coding agents (Claude Code / Codex) on high-stakes, zero-hallucination investigations."*
-   - **For €500 Crypto Prize (Crypto Club Vienna & Team1):** *"Real cross-chain forensics (ETH / AVAX / BTC across bridges, DEXs, and mixers) on real on-chain transactions, outputting a court-ready CEX freeze dossier."*
-
----
-
-## 2. Competitive Landscape: What Already Exists & How to Differentiate
+## Competitive Landscape: What Already Exists & How to Differentiate
 
 Yes, AI crypto forensics tools already exist — knowing them cold gives you instant credibility with crypto judges:
 
@@ -74,14 +50,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
   - **FraudGraph AI** (`fraudgraph-ai/fraudgraph`) & **SENGRA** (`Precise-Goals/sengra`) — graph multi-agent fraud platforms, not specialized for cross-chain crypto forensics (bridges, Tornado Cash, EVM/AVAX/BTC).
   - **Txplain** (`txplain/txplain`) — explains single transactions, not multi-hop investigations.
 
-### 3 Sharp Differentiation Angles (Answering "How Are You Better Than TRM / trace.ai?")
-1. **Sovereignty & Auditability Over $100k Black Boxes (B2G / European Agencies):** Chainalysis and TRM are closed US cloud black boxes. European courts and national agencies face strict *data sovereignty* (cannot upload sensitive investigations to a third-party SaaS) and *explainability* requirements (algorithms and attribution sources must be auditable). ChainSnitch is an **open-source, self-hostable agentic layer built on GraphSense TagPacks and deterministic heuristics**.
-2. **Interactive Human-in-the-Loop Harness ("Cursor for Forensics") vs. "One-Button Report" (`trace.ai`):** Static report generators break down on ambiguous forks (mixers, exchanges, bridges). ChainSnitch streams a live spatial graph, surfaces hypotheses with heuristic scores, and lets the human investigator click any node to steer the agent (*spatial steering*).
-3. **Hybrid Evidence Graph with Explicit Provenance & Hot-Toggle Guardrails:** Primary `hybrid` mode pairs the deterministic Python evidence engine (exact tx hashes, blocks, integer wei/sat) with direct LLM graph mutations and non-blocking Python warnings (`soft` verifier + `advisory` validation). Every node, edge, and citation preserves `provenance` and `verification_status`, and any guardrail (`Graph Engine`, `Citation Verifier`, `Auto Pruning`, `Reasoning Validation`) can be toggled on the fly without losing context.
-
----
-
-## 3. How Real Crypto Investigators Work (Tools, Workflows, Cases)
+## How Real Crypto Investigators Work (Tools, Workflows, Cases)
 
 ### Industry Tools (What to Borrow for Our UX)
 
@@ -94,22 +63,6 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 | **Arkham Intelligence** | ZachXBT, analysts, traders | Entity deanonymization (real organization/exchange names, not raw addresses) | **Entity aggregation** ("Binance Hot Wallet", "Tornado 100 ETH", "THORChain Router") |
 | **GraphSense** (Vienna, OSS) | EU law enforcement, academia | Open-source clustering + open **TagPacks** (YAML with provenance) | **Open TagPacks schema** + full algorithmic transparency |
 
-### Real Investigator Workflow (ZachXBT & Pro Forensics Loop)
-
-1. **Triage:** Start from a victim address, exploit contract, or theft tx hash. Lock down timestamp, stolen value, and initial outflows.
-2. **Clustering & Heuristics:** Criminals fragment funds across dozens of wallets (**peeling chains**, fan-out). Analysts cluster wallets using:
-   - *Common Input Ownership* (UTXO/BTC co-spent inputs = same controller);
-   - *Gas-funding link* (Wallet A sends 0.01 ETH gas to fresh Wallet B → same actor);
-   - *Deposit address reuse* (multiple wallets feeding the same personal CEX deposit address).
-3. **Taint Analysis:** Track the stolen fraction across mixed balances using **FIFO** (First-In-First-Out), **Haircut** (proportional split), or **Poison** (all outputs tainted).
-4. **Cross-Chain Hopping:** Attackers swap into stablecoins/ETH on DEXs and jump chains via **THORChain**, Wormhole, Stargate, LayerZero, or Across (e.g., ETH → BTC / AVAX / Arbitrum). Investigators correlate `Deposit` on Chain A with `Mint/Release/SwapOut` on Chain B via amount (minus fee), time window, and calldata/memo.
-5. **Breaking Mixers (Tornado Cash):** ZK-SNARKs break direct links, but **human operational mistakes break privacy**:
-   - *Address reuse / shared gas funding* (5–12.6% linkage);
-   - *Temporal & FIFO correlation* (sequential deposits/withdrawals add +15–22% linkage);
-   - *Exact Gas Price / Priority Fee fingerprinting* (automated scripts reuse identical gas settings);
-   - *Post-mixer consolidation* (funds must eventually reconsolidate to cash out).
-6. **Cash-Out / CEX Off-Ramp & OSINT:** The ultimate goal is **proving the trail to a KYC centralized exchange (CEX) or OTC desk** so authorities can issue a freeze request and subpoena identity records, enriched with off-chain OSINT (ENS, GitHub, X/Twitter, Telegram, leaks).
-
 ### 4 Landmark Real-World Cases
 - **Bitfinex Hack (2016 → 2022 arrests, Ilya Lichtenstein & Razzlekhan):** 119,756 BTC sat dormant for years; methodical tracing of tiny laundering drips through mixers and exchanges proved blockchain permanence and led to multi-billion-dollar seizures.
 - **Genesis Creditor Theft ($243M, 2024 — ZachXBT):** Social engineering theft rapidly fragmented across swaps and mixers; ZachXBT fused on-chain tracing with off-chain OSINT to trigger freezes and international arrests.
@@ -120,7 +73,7 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 
 ---
 
-## 4. Academic Papers & Open-Source / API Stack
+## Academic Papers & Open-Source / API Stack
 
 ### 4 High-Impact Papers to Steal Architecture From
 
@@ -154,93 +107,3 @@ Yes, AI crypto forensics tools already exist — knowing them cold gives you ins
 - **Cross-Chain Bridges (EVM ↔ EVM):** LI.FI / Socket / Wormholescan / LayerZero Scan public APIs.
 - **Bitcoin (UTXO):** `mempool.space/api` or Blockstream API (free, keyless).
 - **Off-Chain OSINT:** Olostep / Apify (on-site sponsor credits!).
-
----
-
-## 5. Why ChainSnitch Beats Claude Code / Codex (The Winning Formula)
-
-SpaceXSI judges will ask: *"Why not just attach Etherscan MCP to Claude Code or Grok Build CLI?"* Here is your engineering answer baked into the product:
-
-| Generic Coding Agent (Claude Code / Codex) | **ChainSnitch (Forensic Agent Harness + GUI)** |
-| :--- | :--- |
-| **1. Hallucinated hashes without provenance (or brittle middleware deadlocks).** Fabricated facts ruin a case, while rigid verifiers falsely block valid investigations. | **Hybrid Evidence Graph + Provenance & Hot-Toggle Guardrails:** Python mints verified `evidence_id` records (tx hash, block, integer wei/sat), while the LLM can mutate the graph directly (`hybrid` default) and Python emits non-blocking warnings (`soft` / `advisory`). Every item records `provenance` and `verification_status`, with 1-click switching to `strict` or `off`. |
-| **2. Context window explosion.** Exchange/pool wallets have 50,000+ txs; raw JSON blows up context and tokens. | **Semantic Compression & Sink Pruning:** Tool layer collapses DeFi/bridges into *Semantic Units* (AMLGuard-style) and automatically halts traversal at CEX/DEX liquidity sinks. |
-| **3. Linear terminal chat.** Impossible to reason about 30 branching wallets across 3 blockchains in markdown. | **Live Spatial Investigation Graph (GUI):** Real-time interactive graph (React Flow / Cytoscape) renders flows, chains, timelines, and risk badges as the agent works. |
-| **4. No forensic primitives.** Generic agents don't compute FIFO taint or mixer/bridge correlations. | **Built-in Deterministic Forensic Tools:** `trace_taint(fifo/haircut)`, `resolve_crosschain_bridge()`, `score_mixer_candidates(timing+gas+fifo)`, `match_tagpacks_ofac()`, `osint_enrich()`. |
-| **5. Clunky Human-in-the-Loop.** Typing hex addresses into a chat prompt is painful. | **Spatial Steering:** Click any node on the canvas → *"Trace this bridge exit"*, *"Prune as CEX sink"*, *"Run OSINT & generate Binance freeze request"*. |
-
-### ChainSnitch Architecture (Built for a 6-Hour Sprint)
-
-```mermaid
-flowchart LR
-    U["Investigator (Human-in-the-Loop GUI)"] <-->|"Spatial Steering + Live Graph Stream"| H["Agent Harness (Grok API + State Machine)"]
-    H -->|"Structured Tool Calls + Direct Graph Ops (hybrid)"| T["Forensics Engine + RuntimePolicy (hybrid/soft/advisory)"]
-    T --> D1["Multi-Chain Fetchers (ETH / AVAX / BTC)"]
-    T --> D2["Cross-Chain Resolvers (THORChain Midgard / Wormhole / LayerZero)"]
-    T --> D3["Heuristics (Taint, Peel Chains, Mixer Timing/Gas)"]
-    T --> D4["Local Attribution DB (GraphSense TagPacks + OFAC + Labels)"]
-    T --> D5["Off-Chain OSINT (Olostep / Apify)"]
-    T -->|"Provenance + Verification Status"| G[("Evidence Graph Store + Langfuse Audit")]
-    G -->|"Live SSE Updates + Court-Ready Dossier"| U
-```
-
-### 2-Minute Winning Live Demo Script (Zero Slides!)
-- `0:00–0:55` Verify the 500 and 5 ETH receipts with zero opening balances.
-- `0:55–1:25` Show why the later 750 ETH deposit receives `mixed_funds`.
-- `1:25–2:00` Verify the evidence types. Leave the alleged ETH → BTC link in the THORChain incident unresolved.
-
----
-
-## 6. Simple Step-by-Step Plan (Pick 1 Step at a Time)
-
-Each step includes a **short ready-to-use agent prompt** so you can deep-dive one module at a time.
-
-### Step 1. Learn Real Crypto Forensics Fundamentals
-*Goal:* Master UTXO vs. Account tracing, taint, peeling chains, bridges, mixers, and CEX off-ramps so you can answer any judge question effortlessly.
-> **Agent Prompt:**
-> `Explain real-world crypto money laundering and forensics mechanics to me as a builder: EVM vs UTXO tracing, peeling chains, taint analysis (FIFO/Haircut/Poison), cross-chain bridges (THORChain, Wormhole, LayerZero), and mixer deanonymization (Tornado Cash). Include 3 real cases showing the exact operational mistakes that caught the culprits, plus 10 sharp Q&As for technical hackathon judges.`
-
-### Step 2. Extract Actionable Algorithms from 4 Key Papers
-*Goal:* Pull concrete data structures and heuristics from **RISKTAGGER**, **AMLGuard**, **ABCTracer**, and Tornado Cash studies that we can code in 1–2 hours.
-> **Agent Prompt:**
-> `Deep-dive 4 papers: RISKTAGGER (arXiv:2510.17848), AMLGuard / Tracing the Shadows (arXiv:2607.18869), ABCTracer (arXiv:2504.01822), and Tornado Cash deanonymization heuristics (FIFO, timing, gas price, relayer). For each, extract: (1) core architectural idea, (2) concrete data structures/algorithms, and (3) what can realistically be implemented in Python in 1 hour at a hackathon.`
-
-### Step 3. Benchmark Competitor UX (Chainalysis, TRM Ardence, trace.ai, Breadcrumbs, GraphSense)
-*Goal:* Design a GUI that looks like a flagship forensic workbench rather than a generic chat + React Flow demo.
-> **Agent Prompt:**
-> `Analyze the UX/UI of Chainalysis Reactor, TRM Ardence, BlockSec trace.ai, MetaSleuth, Breadcrumbs, Arkham, and GraphSense. Define the 7 must-have UI elements for ChainSnitch's GUI harness (screen layout, visual encoding for nodes/edges/risk, evidence drawer, and node-click human-in-the-loop actions) optimized for a jaw-dropping 2-minute live demo.`
-
-### Step 4. Pick the "Hero" Real-World On-Chain Demo Case
-*Goal:* Select 1–2 real public incidents (ideally involving ETH ↔ AVAX for Team1 or ETH → THORChain → BTC / Tornado Cash → CEX) as our live benchmark.
-> **Agent Prompt:**
-> `Find 3 real public crypto incidents (hacks, exploits, or scams with verified addresses and tx hashes) ideal for a 2-minute live cross-chain tracing demo. Include at least 1 case touching Avalanche C-Chain (for sponsor Team1) or THORChain/Tornado Cash, with a clean 5–10 hop trail ending at a known exchange or sanctioned entity. Verify the actual hashes and addresses.`
-
-### Step 5. Specify & Verify Free APIs + Local Attribution DB
-*Goal:* Lock down exact endpoints, rate limits, and caching for Etherscan V2, Routescan/AvaCloud (AVAX), THORChain Midgard, Mempool.space, bridge APIs, plus local GraphSense TagPacks + OFAC SQLite ingestion.
-> **Agent Prompt:**
-> `Write a complete technical spec for ChainSnitch's free API and dataset stack: Etherscan V2 (ETH/L2), Routescan/AvaCloud (Avalanche C-Chain), THORChain Midgard API, Mempool.space (BTC), Wormhole/LayerZero bridge APIs, plus a loader plan for GraphSense TagPacks (YAML), OFAC SDN, and Etherscan Labels into local SQLite. Include exact endpoint URLs, rate limits, and a read-through caching layer.`
-
-### Step 6. Design the Zero-Hallucination Agent Harness (Grok API)
-*Goal:* Define the state machine, Evidence Graph JSON schema, 8–10 deterministic forensic tools, sink-pruning rules, human-in-the-loop interrupt protocol, and SSE event stream.
-> **Agent Prompt:**
-> `Design ChainSnitch's Agent Harness on top of the Grok API (OpenAI-compatible tool calling): specify the Evidence Graph JSON schema (nodes, edges, evidence_ids, hypotheses, confidence), 8–10 deterministic forensic tool definitions, automatic sink-pruning rules, GUI human-in-the-loop steering protocol, and SSE streaming event schema. Ensure hallucinated tx hashes or amounts are architecturally impossible.`
-
-### Step 7. Spec the 4 Core Forensic Heuristic Modules
-*Goal:* Write crisp Python specs/pseudocode for FIFO taint, cross-chain bridge matching, mixer timing/gas scoring, and OSINT enrichment (<2s execution).
-> **Agent Prompt:**
-> `Write clear specifications and Python pseudocode for 4 deterministic ChainSnitch forensic modules: (1) FIFO/Haircut Taint Propagation, (2) Cross-Chain Bridge Matcher (THORChain Midgard + EVM bridges), (3) Mixer Heuristic Scorer (time delta, gas price match, address reuse, FIFO candidate ranking with heuristic score), and (4) Off-Chain OSINT Enricher (via Apify/Olostep). Keep everything simple and fast (<2s per call).`
-
-### Step 8. Split Roles for 2 Developers & Plan the 6-Hour Sprint
-*Goal:* Create an hour-by-hour execution plan for `12:00–18:00` with a frozen API contract in Hour 1, working MVP by `15:30`, polish until `17:15`, and hard code freeze at `17:30`.
-> **Agent Prompt:**
-> `Create a strict hour-by-hour 6-hour hackathon build plan (12:00–18:00) for 2 developers building ChainSnitch. Split ownership cleanly (Backend/Forensics/Grok Harness vs Frontend Interactive Graph GUI/Dossier), define the Hour-1 API contract, set an MVP checkpoint at 15:30, wow-features for 16:00–17:15, code freeze at 17:30, and a fallback plan for Wi-Fi or API rate-limit failures.`
-
-### Step 9. Design the "Court-Ready Case Dossier" & Langfuse Audit Trail
-*Goal:* Make the exported investigation artifact feel immediately like a B2G/B2B enterprise product.
-> **Agent Prompt:**
-> `Design ChainSnitch's exported "Verifiable Forensic Case Dossier" (Markdown/HTML/PDF + JSON graph): executive summary, visual fund-flow timeline, cross-chain evidence table with clickable tx hash proofs, OFAC/TagPacks risk breakdown, ready-to-send "Law Enforcement / CEX Freeze Request" template, and an agent audit trail section linked to Langfuse traces.`
-
-### Step 10. Nail the 2-Minute Live Demo & Tough Judge Q&A
-*Goal:* Rehearse every second of the no-slides live demo and prepare crisp 15-second answers to the hardest questions from both SpaceXSI and crypto judges.
-> **Agent Prompt:**
-> `Write a second-by-second 2-minute no-slides live demo script for ChainSnitch at Grok Build Hackathon Vienna tailored to win both SpaceXSI (€1,500 best agent) and Crypto Club Vienna / Team1 (€500 best crypto). Include 10 tough judge questions ("why not Claude Code?", "how are you better than TRM Ardence / BlockSec trace.ai?", "what about Monero?", "where do labels come from?", "how do you prevent hallucinations?") with sharp 15–20 second answers.`

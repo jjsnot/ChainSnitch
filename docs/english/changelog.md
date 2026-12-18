@@ -68,3 +68,8 @@
 - At the user's request, removed the prototype under `backend/`, `tests/` and `evals/`, including API snapshots, along with its `pyproject.toml` and `.gitignore`. Preserved Git history. Results from stages 6–8 refer to the earlier revision.
 - Updated README, agent.md and both language versions of the architecture and test plan. Retained the hybrid policy, interactive boards and reference cases with direct links. Documented pagination, empty Routescan results and memo validation requirements.
 - Checked the repository inventory, local Markdown links and syntax of both boards. All 13 paths match the documentation inventory at `61761f5`. The 37 live reference responses matched the historical snapshots after one Mempool.space retry. This check covered data sources only. This revision contains no application.
+
+### Stage 10 — Shared Ronin demo specification · 2026-12-18
+- Compared nine ChainSnitch design decisions with George’s unchanged standard in `product_architecture_and_demo.md`. One agent has four actions. Python controls execution and evidence, Grok can add hypotheses and the investigator sets priority.
+- Aligned README, agent.md and both versions of the architecture, test plan, playbook and interactive board. Removed duplicate plans and old prompts. Specified per-case switching, exact amounts in JSON and separate handling of invalid requests and citations.
+- Checked 32 local links, both board scripts, the JSON example and the unchanged eight reference cases in each language. Exercised both boards in both languages in Chrome via Playwright, including card details and the document reader. Specification only. No application or live Grok runs.

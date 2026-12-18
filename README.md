@@ -2,6 +2,10 @@
 
 ChainSnitch is a proposed workspace for investigating on-chain transfers with an AI agent and an interactive evidence graph. This repository contains the specification, design boards and test plan. The earlier prototype is available only in Git history.
 
+**First demo** · One investigator steers one Grok agent. Python checks the sources and saves each step in SQLite. The investigator can follow a claim from the report back to the graph and the original transaction.
+
+[Compare the two designs](docs/english/product_architecture_and_demo.md#how-the-two-designs-fit) · [Team engineering standard](docs/other/ai-agent-engineering-standard.md)
+
 ## Documentation
 
 | Topic | Ukrainian (canonical) | English |
@@ -29,4 +33,4 @@ ChainSnitch is a proposed workspace for investigating on-chain transfers with an
 - FIFO and haircut are deferred. With 90 pre-existing clean ETH, 10 flagged ETH arriving and 10 ETH leaving, FIFO would assign 0 flagged ETH and a proportional haircut would assign 1 ETH. Neither is an observed amount. Full allocation needs ordered history, fees, dust, rounding, token decimals, swaps, splits, merges and reorg handling.
 - Mixer and clustering heuristics need calibration, negative controls and an abstention rule. An exchange label alone cannot establish a particular customer's cash-out.
 - The initial swap specification covers one successful native ETH input and one confirmed BTC leg with an explicit destination. Refunds, multiple legs, unknown memo formats and unmatched outputs stay unresolved.
-- Explorer responses are snapshots. Row positions belong to that snapshot. Cryptographic inclusion proofs, production chain of custody, persistent graph storage and live agent evaluations remain future work.
+- Explorer responses are snapshots. Row positions belong to that snapshot. Cryptographic inclusion proofs, production chain of custody, durable graph storage and live agent evaluations remain future work.
