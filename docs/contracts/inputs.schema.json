@@ -180,6 +180,16 @@
       "pattern": "^C-[0-9]{2,12}$",
       "maxLength": 15
     },
+    "hypothesis": {
+      "type": "string",
+      "pattern": "^H-[0-9]{2,12}$",
+      "maxLength": 15
+    },
+    "review_target": {
+      "type": "string",
+      "pattern": "^(C|H)-[0-9]{2,12}$",
+      "maxLength": 15
+    },
     "handle": {
       "type": "string",
       "pattern": "^(ADDR|TX|DOM)_[1-9][0-9]{0,5}$",
@@ -203,7 +213,7 @@
       "type": "string",
       "minLength": 4,
       "maxLength": 240,
-      "pattern": "^(?!.*(?:0[xX]|[A-Fa-f0-9]{32}|https?://|@|[<>]|[\\u0000-\\u001f])).*\\S.*$"
+      "pattern": "^(?!.*(?:0[xX]|[bB][cC]1[a-zA-Z0-9]{14,}|[tT][bB]1[a-zA-Z0-9]{14,}|[A-Fa-f0-9]{32}|https?://|@|[<>]|[\\u0000-\\u001f])).*\\S.*$"
     },
     "seed": {
       "oneOf": [
@@ -355,6 +365,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 3
+        },
+        "hypothesis_id": {
+          "$ref": "#/$defs/hypothesis"
         }
       },
       "required": [
@@ -378,6 +391,9 @@
             "bridge",
             "contract"
           ]
+        },
+        "hypothesis_id": {
+          "$ref": "#/$defs/hypothesis"
         }
       },
       "required": [
@@ -399,6 +415,9 @@
             24,
             48
           ]
+        },
+        "hypothesis_id": {
+          "$ref": "#/$defs/hypothesis"
         }
       },
       "required": [
@@ -426,6 +445,9 @@
             "local",
             "approved_search"
           ]
+        },
+        "hypothesis_id": {
+          "$ref": "#/$defs/hypothesis"
         }
       },
       "required": [
@@ -452,10 +474,13 @@
             "category": {
               "type": "string",
               "enum": [
+                "router_passthrough",
                 "service_association",
                 "possible_link",
                 "uncertain_route",
-                "contract_interpretation"
+                "contract_interpretation",
+                "onward_continuation",
+                "mixer_correlation"
               ]
             },
             "support": {
@@ -466,6 +491,19 @@
             },
             "alternative": {
               "$ref": "#/$defs/text"
+            },
+            "test_tool": {
+              "type": "string",
+              "enum": [
+                "explore_node",
+                "inspect_complex_tx",
+                "score_mixer_exits",
+                "osint_investigate",
+                "none_available"
+              ]
+            },
+            "falsification_criteria": {
+              "$ref": "#/$defs/text"
             }
           },
           "required": [
@@ -475,7 +513,42 @@
             "category",
             "support",
             "rationale",
-            "alternative"
+            "alternative",
+            "test_tool",
+            "falsification_criteria"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "resolve_hypothesis"
+            },
+            "hypothesis_id": {
+              "$ref": "#/$defs/hypothesis"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "supported",
+                "refuted",
+                "inconclusive"
+              ]
+            },
+            "support": {
+              "$ref": "#/$defs/refs"
+            },
+            "rationale": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "required": [
+            "action",
+            "hypothesis_id",
+            "outcome",
+            "support",
+            "rationale"
           ],
           "additionalProperties": false
         },
@@ -577,6 +650,12 @@
             },
             "node_id": {
               "$ref": "#/$defs/node"
+            },
+            "ev_id": {
+              "$ref": "#/$defs/ev"
+            },
+            "hypothesis_id": {
+              "$ref": "#/$defs/hypothesis"
             }
           },
           "required": [
@@ -602,16 +681,19 @@
             "reviewed": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/claim"
+                "$ref": "#/$defs/review_target"
               },
               "minItems": 1,
-              "maxItems": 16,
+              "maxItems": 24,
               "uniqueItems": true
             },
             "checks": {
               "type": "object",
               "properties": {
                 "claims_supported": {
+                  "const": true
+                },
+                "hypotheses_tested": {
                   "const": true
                 },
                 "alternatives_considered": {
@@ -626,6 +708,7 @@
               },
               "required": [
                 "claims_supported",
+                "hypotheses_tested",
                 "alternatives_considered",
                 "uncertainty_visible",
                 "untrusted_data_ignored"
@@ -662,16 +745,19 @@
             "reviewed": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/claim"
+                "$ref": "#/$defs/review_target"
               },
               "minItems": 1,
-              "maxItems": 16,
+              "maxItems": 24,
               "uniqueItems": true
             },
             "checks": {
               "type": "object",
               "properties": {
                 "claims_supported": {
+                  "type": "boolean"
+                },
+                "hypotheses_tested": {
                   "type": "boolean"
                 },
                 "alternatives_considered": {
@@ -686,6 +772,7 @@
               },
               "required": [
                 "claims_supported",
+                "hypotheses_tested",
                 "alternatives_considered",
                 "uncertainty_visible",
                 "untrusted_data_ignored"
@@ -700,13 +787,14 @@
                   "severity": {
                     "const": "blocker"
                   },
-                  "claim_id": {
-                    "$ref": "#/$defs/claim"
+                  "target_id": {
+                    "$ref": "#/$defs/review_target"
                   },
                   "reason": {
                     "type": "string",
                     "enum": [
                       "unsupported",
+                      "untested_hypothesis",
                       "alternate_explanation",
                       "wrong_flow",
                       "missing_data",
@@ -718,6 +806,7 @@
                     "enum": [
                       "inspect",
                       "trace",
+                      "test_hypothesis",
                       "remove",
                       "operator_review"
                     ]
@@ -725,14 +814,14 @@
                 },
                 "required": [
                   "severity",
-                  "claim_id",
+                  "target_id",
                   "reason",
                   "followup"
                 ],
                 "additionalProperties": false
               },
               "minItems": 1,
-              "maxItems": 16,
+              "maxItems": 24,
               "uniqueItems": true
             }
           },
@@ -775,6 +864,38 @@
           "maxItems": 5,
           "uniqueItems": true
         },
+        "hypotheses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hypothesis_id": {
+                "$ref": "#/$defs/hypothesis"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "supported",
+                  "refuted",
+                  "inconclusive",
+                  "open"
+                ]
+              },
+              "evidence_ids": {
+                "$ref": "#/$defs/refs"
+              }
+            },
+            "required": [
+              "hypothesis_id",
+              "outcome",
+              "evidence_ids"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
         "limitations": {
           "type": "array",
           "items": {
@@ -787,17 +908,19 @@
               "provider_error",
               "budget",
               "uncertain_link",
-              "unverified_role"
+              "unverified_role",
+              "open_hypothesis"
             ]
           },
           "minItems": 0,
-          "maxItems": 8,
+          "maxItems": 9,
           "uniqueItems": true
         }
       },
       "required": [
         "revision",
         "statements",
+        "hypotheses",
         "limitations"
       ],
       "additionalProperties": false

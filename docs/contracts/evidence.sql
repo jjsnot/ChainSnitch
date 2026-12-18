@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS claims (
     claim_id TEXT NOT NULL,
     revision INTEGER NOT NULL CHECK(revision >= 0),
     confidence TEXT NOT NULL CHECK(confidence IN ('observed','inferred')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','blocked','rejected')),
     predicate TEXT NOT NULL,
     fields TEXT NOT NULL CHECK(json_valid(fields)),
     primary_ev TEXT NOT NULL,
@@ -133,6 +134,40 @@ CREATE TABLE IF NOT EXISTS claim_support (
     ev TEXT NOT NULL,
     PRIMARY KEY(case_id,claim_id,ev),
     FOREIGN KEY(case_id,claim_id) REFERENCES claims,
+    FOREIGN KEY(case_id,ev) REFERENCES evidence
+) STRICT;
+
+-- Falsifiable investigative hypotheses proposed and resolved by Grok against hard tool EVs.
+-- Hypotheses never mutate movements or allocations directly; only deterministic predicates mint observed claims.
+CREATE TABLE IF NOT EXISTS hypotheses (
+    case_id TEXT NOT NULL,
+    hypothesis_id TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    category TEXT NOT NULL CHECK(category IN (
+      'router_passthrough','service_association','possible_link',
+      'uncertain_route','contract_interpretation','onward_continuation','mixer_correlation')),
+    status TEXT NOT NULL CHECK(status IN ('open','testing','supported','refuted','inconclusive','blocked')),
+    test_tool TEXT NOT NULL CHECK(test_tool IN (
+      'explore_node','inspect_complex_tx','score_mixer_exits','osint_investigate','none_available')),
+    rationale TEXT NOT NULL,
+    alternative TEXT NOT NULL,
+    falsification_criteria TEXT NOT NULL,
+    outcome_rationale TEXT,
+    created_revision INTEGER NOT NULL CHECK(created_revision >= 0),
+    updated_revision INTEGER NOT NULL CHECK(updated_revision >= created_revision),
+    CHECK(status NOT IN ('supported','refuted','inconclusive') OR outcome_rationale IS NOT NULL),
+    PRIMARY KEY(case_id,hypothesis_id),
+    FOREIGN KEY(case_id,node_id) REFERENCES nodes
+) STRICT;
+
+-- Append-only link between hypotheses and immutable hard tool evidence (premise -> test_result -> resolution).
+CREATE TABLE IF NOT EXISTS hypothesis_evidence (
+    case_id TEXT NOT NULL,
+    hypothesis_id TEXT NOT NULL,
+    ev TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('premise','test_result','resolution')),
+    PRIMARY KEY(case_id,hypothesis_id,ev,role),
+    FOREIGN KEY(case_id,hypothesis_id) REFERENCES hypotheses,
     FOREIGN KEY(case_id,ev) REFERENCES evidence
 ) STRICT;
 
@@ -161,3 +196,7 @@ CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT,'append only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
 BEGIN SELECT RAISE(ABORT,'append only'); END;
+CREATE TRIGGER IF NOT EXISTS hypothesis_evidence_no_update BEFORE UPDATE ON hypothesis_evidence
+BEGIN SELECT RAISE(ABORT,'immutable hypothesis evidence'); END;
+CREATE TRIGGER IF NOT EXISTS hypothesis_evidence_no_delete BEFORE DELETE ON hypothesis_evidence
+BEGIN SELECT RAISE(ABORT,'immutable hypothesis evidence'); END;

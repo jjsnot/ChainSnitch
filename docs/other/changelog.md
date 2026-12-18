@@ -10,6 +10,14 @@
 
 ## 2026-12-18
 
+### Етап 8 — Цикл перевірки гіпотез на жорстких даних тулів (Hypothesis-Driven Verification)
+- Оновлено контракти (`docs/contracts/inputs.schema.json`, `docs/contracts/evidence.sql`, `docs/contracts/split_control.json`, `docs/contracts/test_contracts.py`) для підвищення ролі Grok без втрати Zero-Hallucination:
+  - У `inputs.schema.json` додано ідентифікатор `H-XX`, опціональний `hypothesis_id` на 4 дослідницькі тули (`explore_node`, `inspect_complex_tx`, `score_mixer_exits`, `osint_investigate`), розширено `record_hypothesis` полями `test_tool` та `falsification_criteria`, додано дію `resolve_hypothesis` (`supported` / `refuted` / `inconclusive` виключно за новими жорсткими `EV`), додано 5-ту перевірку `hypotheses_tested` в `audit`, секцію `hypotheses` у `summary`, опціональні `ev_id`/`hypothesis_id` у `steer` та фільтр Bitcoin Bech32 (`bc1`/`tb1`) у тексті гіпотез.
+  - У `evidence.sql` додано таблиці `hypotheses` та append-only `hypothesis_evidence` (`premise` → `test_result` → `resolution`) з тригерами незмінності та поле `status` у `claims`.
+  - У `split_control.json` оформлено повний цикл перевірки `H-01` (`inspect_complex_tx(hypothesis_id="H-01")` → `EV-04` → `resolve_hypothesis`) і явно позначено `local_receipt_loaded: true` / `local_checks_available: true`.
+- Оновлено `docs/other/master_prompt.md`, синхронно віддзеркалено в `docs/english/master_prompt.md` і `docs/english/master_prompt_en.md`, а також оновлено `docs/other/chainsnitch_pipeline_plan.md`: авто-інгест Python зупиняється на неперевірених межах (роутер, атрибуція, розвилка, подальший рух), а Grok веде цикл `H-01` (router passthrough) → `H-02` (локальна атрибуція/спростування cashout) → `H-03` (подальший рух) через жорсткі тули із серверним fail-closed гейтом `resolve_hypothesis`.
+- **Верифікація:** пройдено 10 з 10 офлайн-тестів (`docs/contracts/test_contracts.py -v`, `jsonschema 4.26.0`, SQLite WAL), включно з тестами життєвого циклу/незмінності `hypotheses`, симетричності промптів і фікстури `split_control.json`.
+
 ### Етап 7 — Мастер-промпт ChainSnitch для шестигодинного хакатону
 - Оновлено `docs/other/master_prompt.md`, `docs/english/master_prompt.md` та `docs/english/master_prompt_en.md`. Узгоджено SQLite WAL, одного агента Grok, п'ять дій і доступ лише в межах безкоштовних лімітів. Описано перевірку цитат, облік коштів, помилки, відновлення, політику доступу та сценарій демонстрації.
 - У `docs/contracts/` додано `inputs.schema.json`, `evidence.sql`, окремий синтетичний приклад `split_control.json` та `test_contracts.py`. Тестовий вхід відокремлено від публічної операції BTC → AVAX.

@@ -39,21 +39,41 @@ class Inputs(unittest.TestCase):
             ("score_mixer_exits", dict(deposit_ev="EV-01", window_hours=6)),
             ("osint_investigate", dict(node_id="N-02", purpose="check_report", source="local")),
             ("update_investigation", dict(action="record_hypothesis", node_id="N-01",
-             confidence="inferred", category="possible_link", support=["EV-01"],
-             rationale="Two similar deposits", alternative="Shared routing service")),
+             confidence="inferred", category="router_passthrough", support=["EV-01"],
+             rationale="Router leg forwards funds to recipient",
+             alternative="Router retains or splits payout",
+             test_tool="inspect_complex_tx",
+             falsification_criteria="Receipt log and internal call show single payout or split")),
+            ("update_investigation", dict(action="resolve_hypothesis", hypothesis_id="H-01",
+             outcome="supported", support=["EV-04"],
+             rationale="Receipt log and internal call confirm one payout")),
             ("update_investigation", dict(action="prune", node_id="N-01", reason="dust",
                                           support=["EV-02"])),
             ("update_investigation", dict(action="finish", reason="frontier_empty")),
             ("steer", dict(action="resume", revision=3)),
             ("steer", dict(action="focus", node_id="N-01", revision=3)),
-            ("summary", dict(revision=3, statements=[dict(claim_id="C-01",
-                             evidence_ids=["EV-01"])], limitations=[])),
+            ("summary", dict(revision=3,
+                             statements=[dict(claim_id="C-01", evidence_ids=["EV-01"])],
+                             hypotheses=[dict(hypothesis_id="H-01", outcome="supported",
+                                              evidence_ids=["EV-04"])],
+                             limitations=[])),
         ]
         for kind, payload in valid:
             self.assert_shape(kind, payload, True)
             self.assert_shape(kind, {**payload, "case_id": "foreign"}, False)
             for key in payload:
                 self.assert_shape(kind, {k: v for k, v in payload.items() if k != key}, False)
+        for kind, payload in [
+            ("explore_node", dict(node_id="N-01", anchor_ev="EV-01", direction="forward",
+                                  hops=1, hypothesis_id="H-01")),
+            ("inspect_complex_tx", dict(tx_ev="EV-02", focus="asset_flow", hypothesis_id="H-01")),
+            ("score_mixer_exits", dict(deposit_ev="EV-01", window_hours=6, hypothesis_id="H-02")),
+            ("osint_investigate", dict(node_id="N-02", purpose="check_label", source="local",
+                                       hypothesis_id="H-02")),
+            ("steer", dict(action="inspect", node_id="N-02", ev_id="EV-03",
+                           hypothesis_id="H-01", revision=3)),
+        ]:
+            self.assert_shape(kind, payload, True)
 
     def test_prompts(self):
         docs = ROOT.parent
@@ -68,9 +88,16 @@ class Inputs(unittest.TestCase):
                 for href in re.findall(r"\]\(([^)]+)\)", (folder / name).read_text()):
                     if not href.startswith("https://"):
                         self.assertTrue((folder / href).is_file(), href)
-        snapshot, action = [json.loads(s) for s in re.findall(r"```json\n(.*?)\n```", canonical, re.S)]
+        snapshot, action, resolution = [
+            json.loads(s) for s in re.findall(r"```json\n(.*?)\n```", canonical, re.S)
+        ]
         VALIDATOR.validate(action)
+        VALIDATOR.validate(resolution)
         self.assertIn(action["payload"]["tx_ev"], [r["ev"] for r in snapshot["EVIDENCE"]])
+        self.assertIn(action["payload"]["hypothesis_id"],
+                      [h["hypothesis_id"] for h in snapshot["HYPOTHESES"]])
+        self.assertEqual(resolution["payload"]["hypothesis_id"],
+                         action["payload"]["hypothesis_id"])
 
     def test_forbidden_calls(self):
         for kind, payload in [
@@ -82,27 +109,42 @@ class Inputs(unittest.TestCase):
             ("case_record_judgment", dict(record_kind="finding", confidence_level="observed")),
             ("explore_node", dict(node_id="N-01", anchor_ev="EV-01", direction="forward", hops=4)),
             ("inspect_complex_tx", dict(tx_ev="0x"+"1"*64, focus="asset_flow")),
+            ("inspect_complex_tx", dict(tx_ev="EV-02", focus="asset_flow", hypothesis_id="EV-01")),
             ("score_mixer_exits", dict(deposit_ev="EV-01", window_hours=0)),
             ("osint_investigate", dict(node_id="N-02", purpose="check_report", source="local",
                                       query="private notes")),
             ("steer", dict(action="resume", revision=-1)),
-            ("summary", dict(revision=0, statements=[], limitations=[])),
+            ("summary", dict(revision=0, statements=[], hypotheses=[], limitations=[])),
         ]:
             self.assert_shape(kind, payload, False)
         base = dict(action="record_hypothesis", node_id="N-02", category="possible_link",
                     confidence="inferred", support=["EV-01"], rationale="Similar pattern",
-                    alternative="Common deposit address")
+                    alternative="Common deposit address", test_tool="explore_node",
+                    falsification_criteria="Check outgoing transfers for direct linkage")
         for patch in [dict(confidence="observed"), dict(support=[]), dict(support=["EV-01"]*2),
-                      dict(rationale="0x"+"1"*40), dict(tainted_usd=1), dict(alternative="")]:
+                      dict(rationale="0x"+"1"*40),
+                      dict(rationale="Sent to bc1qq7q55q00lfyuqvea56ufzer4ud84frkeyf6rdg"),
+                      dict(falsification_criteria="0x"+"1"*40),
+                      dict(test_tool="run_sql"), dict(tainted_usd=1), dict(alternative="")]:
             self.assert_shape("update_investigation", {**base, **patch}, False)
+        res_base = dict(action="resolve_hypothesis", hypothesis_id="H-01", outcome="supported",
+                        support=["EV-04"], rationale="Hard tool receipt confirms single payout")
+        for patch in [dict(hypothesis_id="C-01"), dict(outcome="observed"), dict(support=[]),
+                      dict(support=["EV-04"]*2), dict(rationale="0x"+"1"*40),
+                      dict(rationale="Matches bc1qq7q55q00lfyuqvea56ufzer4ud84frkeyf6rdg"),
+                      dict(confidence="observed")]:
+            self.assert_shape("update_investigation", {**res_base, **patch}, False)
 
     def test_audit(self):
-        checks = dict(claims_supported=True, alternatives_considered=True,
-                      uncertainty_visible=True, untrusted_data_ignored=True)
-        issue = dict(claim_id="C-01", severity="blocker", reason="wrong_flow", followup="trace")
-        good = dict(revision=1, verdict="APPROVE", reviewed=["C-01"], checks=checks, issues=[])
+        checks = dict(claims_supported=True, hypotheses_tested=True,
+                      alternatives_considered=True, uncertainty_visible=True,
+                      untrusted_data_ignored=True)
+        issue = dict(target_id="H-01", severity="blocker", reason="untested_hypothesis",
+                     followup="test_hypothesis")
+        good = dict(revision=1, verdict="APPROVE", reviewed=["C-01", "H-01"],
+                    checks=checks, issues=[])
         self.assert_shape("audit", good, True)
-        bad = {**checks, "claims_supported": False}
+        bad = {**checks, "hypotheses_tested": False}
         for patch in [dict(checks=bad), dict(issues=[issue]), dict(reviewed=[]),
                       dict(checks=bad, issues=[issue]), dict(verdict="REJECT")]:
             self.assert_shape("audit", {**good, **patch}, False)
@@ -131,7 +173,10 @@ class Storage(unittest.TestCase):
 
     def test_case_boundary_and_immutability(self):
         with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute("INSERT INTO claims VALUES('b','C-01',1,'observed','transfer','{}','EV-01')")
+            self.db.execute(
+                "INSERT INTO claims(case_id,claim_id,revision,confidence,predicate,fields,primary_ev) "
+                "VALUES('b','C-01',1,'observed','transfer','{}','EV-01')"
+            )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("UPDATE evidence SET pointer='/1'")
         with self.assertRaises(sqlite3.IntegrityError):
@@ -141,6 +186,42 @@ class Storage(unittest.TestCase):
         self.db.execute("INSERT INTO events VALUES('a',1,'lead_agent','test','{}','t')")
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("DELETE FROM events")
+
+    def test_hypotheses_lifecycle_and_immutability(self):
+        self.db.execute(
+            "INSERT INTO hypotheses VALUES('a','H-01','N-01','router_passthrough','open',"
+            "'inspect_complex_tx','Router forwards payout','Funds stay in router',"
+            "'Receipt log confirms single delivery',NULL,1,1)"
+        )
+        self.db.execute("INSERT INTO hypothesis_evidence VALUES('a','H-01','EV-01','premise')")
+        # Cross-case node/evidence boundary must fail
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "INSERT INTO hypotheses VALUES('b','H-01','N-01','router_passthrough','open',"
+                "'inspect_complex_tx','Foreign node','Alt','Crit',NULL,1,1)"
+            )
+        # Resolving without outcome_rationale must fail
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE hypotheses SET status='supported', updated_revision=2 WHERE hypothesis_id='H-01'")
+        # Rewinding updated_revision below created_revision must fail
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                "UPDATE hypotheses SET status='supported', outcome_rationale='ok', updated_revision=0 "
+                "WHERE hypothesis_id='H-01'"
+            )
+        # Valid resolution with hard tool test_result EV
+        self.db.execute("INSERT INTO evidence VALUES('a','EV-02','key',?,'/1','movement','{}')", ("a"*64,))
+        self.db.execute("INSERT INTO hypothesis_evidence VALUES('a','H-01','EV-02','test_result')")
+        self.db.execute(
+            "UPDATE hypotheses SET status='supported', outcome_rationale='Verified by receipt log', "
+            "updated_revision=2 WHERE case_id='a' AND hypothesis_id='H-01'"
+        )
+        self.db.execute("INSERT INTO hypothesis_evidence VALUES('a','H-01','EV-02','resolution')")
+        # hypothesis_evidence is append-only
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE hypothesis_evidence SET role='premise' WHERE ev='EV-02'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM hypothesis_evidence WHERE ev='EV-02'")
 
     def test_internal_positions_and_amounts(self):
         value = FIXTURE["expected"]["avax_wei"]
@@ -228,14 +309,25 @@ class PublicExample(unittest.TestCase):
         self.assertEqual(test["source"], "synthetic")
         seed, main, other = test["input"]["EVIDENCE"]
         self.assertEqual(int(main["units"]) + int(other["units"]), int(seed["units"]))
+        self.assertTrue(main["local_receipt_loaded"])
+        hyp = test["input"]["HYPOTHESES"][0]
+        self.assertEqual((hyp["hypothesis_id"], hyp["status"]), ("H-01", "open"))
         call = test["expected_first_call"]
         VALIDATOR.validate(call)
         self.assertEqual(call["payload"]["tx_ev"], main["ev"])
+        self.assertEqual(call["payload"]["hypothesis_id"], hyp["hypothesis_id"])
         payout = test["local_observation"]
         self.assertEqual((payout["from"], payout["units"]), (main["to"], main["units"]))
+        self.assertEqual(payout["tests_hypothesis"], hyp["hypothesis_id"])
+        res_call = test["expected_resolution_call"]
+        VALIDATOR.validate(res_call)
+        self.assertEqual(res_call["payload"]["hypothesis_id"], hyp["hypothesis_id"])
+        self.assertEqual(res_call["payload"]["support"], [payout["ev"]])
         outcome = test["expected_after_inspection"]
         self.assertEqual(outcome["remaining_ev"], other["ev"])
         self.assertEqual(outcome["open"], other["units"])
+        self.assertEqual(outcome["resolved_hypothesis"],
+                         {"hypothesis_id": hyp["hypothesis_id"], "outcome": "supported"})
         self.assertEqual(100 * Fraction(int(payout["units"]), int(seed["units"])), outcome["coverage_pct"])
         self.assertFalse(outcome["allow_complete"])
 

@@ -10,6 +10,14 @@
 
 ## 2026-12-18
 
+### Stage 8 — Hypothesis-Driven Verification Loop Grounded in Hard Tool Data
+- Upgraded specification contracts (`docs/contracts/inputs.schema.json`, `docs/contracts/evidence.sql`, `docs/contracts/split_control.json`, `docs/contracts/test_contracts.py`) to deepen Grok's analytical involvement while keeping Zero-Hallucination strict:
+  - Added `H-XX` hypothesis IDs, optional `hypothesis_id` binding on all 4 investigative tools (`explore_node`, `inspect_complex_tx`, `score_mixer_exits`, `osint_investigate`), `test_tool` + `falsification_criteria` on `record_hypothesis`, and a new `resolve_hypothesis` action (`supported` / `refuted` / `inconclusive` strictly backed by hard `test_result` EVs). Extended `audit` with `hypotheses_tested` (5 checks + `C-XX`/`H-XX` `target_id`), extended `summary` with tested `hypotheses`, added optional `ev_id`/`hypothesis_id` to `steer`, and added Bitcoin Bech32 (`bc1`/`tb1`) address blocking in free-text fields.
+  - Added `hypotheses` and append-only `hypothesis_evidence` (`premise` → `test_result` → `resolution`) tables with immutability triggers plus `claims.status` in `evidence.sql`.
+  - Updated `split_control.json` to exercise the full `H-01` test-and-resolve loop (`inspect_complex_tx(hypothesis_id="H-01")` → `EV-04` → `resolve_hypothesis`) with explicit `local_receipt_loaded: true` / `local_checks_available: true`.
+- Updated `docs/other/master_prompt.md`, mirrored to `docs/english/master_prompt.md` and `docs/english/master_prompt_en.md`, and synced `docs/other/chainsnitch_pipeline_plan.md`: Python intake stops at unverified forensic boundaries (router payouts, attribution, splits, onward flows) while Grok drives `H-01` (router passthrough) → `H-02` (local attribution / cashout refutation) → `H-03` (onward continuation) via hard tools gated by server-side fail-closed resolution checks.
+- **Verification:** Passed 10/10 offline specification tests (`docs/contracts/test_contracts.py -v`, `jsonschema 4.26.0`, SQLite WAL), including `hypotheses` lifecycle & immutability, RU/EN prompt parity, and `split_control.json` hypothesis resolution.
+
 ### Stage 7 — ChainSnitch master prompt for the six-hour hackathon
 - Updated `docs/other/master_prompt.md`, `docs/english/master_prompt.md` and `docs/english/master_prompt_en.md`. Specified SQLite WAL, one Grok agent, five actions and no paid usage. Defined claim validation, accounting, failure handling, recovery, authorization and demo steps.
 - Added `inputs.schema.json`, `evidence.sql`, the separate synthetic `split_control.json` and `test_contracts.py` under `docs/contracts/`. Kept the synthetic decision test separate from the public BTC → AVAX transaction.

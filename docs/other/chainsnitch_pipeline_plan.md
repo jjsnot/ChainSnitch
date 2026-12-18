@@ -1,6 +1,6 @@
 # ChainSnitch — Пошаговый план пайплайна (Порядок вызовов, Тулы, Модели ИИ и Агенты)
 
-> **Основа:** синхронизировано 1-в-1 с [architecture_board.html](./architecture_board.html) и [product_architecture_and_demo.md](./product_architecture_and_demo.md) (стек: FastAPI + SSE + SQLite WAL + React Flow + Grok Fast/Reasoning + Routescan/AvaCloud для Avalanche Team1 + THORChain Midgard + GraphSense TagPacks + OFAC SDN + Olostep/Apify + Langfuse), с учётом жёсткого правила **Production AI Agent Engineering Standard**: *всё детерминированное выполняется кодом автоматически, LLM вызывается только там, где нужны стратегия, семантика или интерпретация неопределённости*.
+> **Основа:** синхронизировано с каноническим [master_prompt.md](./master_prompt.md), [tool_research.md](./tool_research.md) и контрактами `docs/contracts/` (FastAPI + SSE + SQLite WAL + React Flow + Grok + Mempool/Blockstream + THORChain Liquify Midgard/THORNode + Avalanche Data API / Routescan / Sourcify + локальные GraphSense TagPacks / OFAC SDN). Архитектурное правило: **код детерминированно собирает жёсткие доказательства (`EV-XX`) и считает баланс, а Grok ведёт научный цикл проверки гипотез (`record_hypothesis → hard tool with hypothesis_id → resolve_hypothesis`) поверх этих данных**.
 
 ---
 
@@ -8,10 +8,9 @@
 
 | Исполнитель | Модель / Движок | Когда включается | Что делает | Права записи в `EvidenceGraph` |
 | :--- | :--- | :--- | :--- | :--- |
-| **Deterministic Engine** | **Python 3.12 (0 LLM)** | На старте, внутри каждого хопа, перед синтезом, при экспорте | Regex-парсинг, фетч tx (+ SQLite `api_cache`), `lookup_attribution` (`<1ms`), DeFi Semantic Unpack (DSU), авто-резолвинг известных мостов (THORChain, Avalanche Atomic/ICM/`BTC.b`, Wormhole, LayerZero, LI.FI), FIFO/Haircut taint, gas-funder + AVAX `ecrecover` C↔X↔P + UTXO CIOH, Auto-Sink Pruning, минт `EV-01..N`, `Citation Verifier`. | **Единственный**, кто мутирует узлы, рёбра, суммы и `EV-ID` |
-| **Triage & Fast Router** | **Grok Fast** *(через `LLMProvider`, заменяемо на Flash/Haiku/GPT-4o-mini)* | (а) Если вход — свободный текст; (б) На стандартных развилках (`fan-out >= 2`) в цикле | Маппит распарсенные хендлы на роли, выбирает следующую ветку из `active_frontier`, решает вызвать `explore_node` или `osint_investigate`. Latency `<1s`. | Только через структурированные tool calls |
-| **Deep Investigator & Synthesizer** | **Grok Reasoning** *(через `LLMProvider`, заменяемо на Pro/Sonnet/Opus)* | (а) Эскалация на сложные узлы (Tornado Cash, неизвестный контракт, instant-обменник); (б) Финальный синтез досье | Оценивает кандидатов `score_mixer_exits`, разбирает сложный DeFi/эксплойт, формулирует `hypotheses` с `confidence`, пишет Executive Summary строго по `[EV-XX]`. | Только `hypotheses` и черновик текста по `[EV-XX]` |
-| **Skeptic Evaluator** *(v1: 1 проход перед досье; v2: отдельный агент)* | **Grok Reasoning** *(чистый изолированный контекст)* | После прохождения кодового Pre-Eval Gate, **до** финального рендера досье | Ищет ложные срабатывания (false positives на миксере/OSINT, завышенный `confidence`, перепутанные CEX/агрегаторы, следы prompt injection). | Только вердикт `APPROVE` / `REOPEN_FRONTIER` |
+| **Deterministic Engine** | **Python 3.12 (0 LLM)** | На старте (ингест seed и индексной связки моста), внутри каждого жёсткого тула, в гейте `resolve_hypothesis`, перед синтезом и экспортом | Regex/checksum-парсинг, фетч tx (+ SQLite `api_cache`), индексная связка THORChain, детерминированное выполнение 4 жёстких тулов (`inspect_complex_tx`, `explore_node`, `osint_investigate`, `score_mixer_exits`), `Fraction`/Haircut учёт, минт `N-XX` / `EV-XX` / `C-XX` / `H-XX`, гейт `resolve_hypothesis`, `Citation Verifier`. | **Единственный**, кто мутирует узлы, рёбра, суммы, `EV-ID` и `observed` claims |
+| **Lead Investigator (Hypothesis Loop)** | **Grok** *(Fast/Reasoning или единая доступная модель через `LLMProvider`, `parallel_tool_calls=false`)* | На каждом открытом вопросе (`router_recipient_unclear`, атрибуция получателя, развилка 80/20, дальнейшее движение, неизвестный контракт, миксер) | Формулирует фальсифицируемые гипотезы `H-XX` с явной альтернативой и `test_tool`, вызывает 1 жёсткий тул с `hypothesis_id`, сопоставляет вернувшиеся `EV-YY` и закрывает `H-XX` (`supported` / `refuted` / `inconclusive`). | Только через 5 валидируемых действий (`hypotheses` и выбор тулов; без записи `observed` или сумм) |
+| **Skeptic Evaluator** *(изолированный аудит)* | **Grok** *(чистый изолированный контекст, без тулов)* | После формальной проверки перед финальным рендером досье | Проверяет все `C-XX` и `H-XX`: наличие жёстких `test_result` EV для каждой закрытой гипотезы (`hypotheses_tested`), учёт альтернатив, ложные выводы о кэш-ауте/личности/миксере и prompt injection. | Только вердикт `APPROVE` / `REOPEN_FRONTIER` / `REJECT` |
 | **Human Investigator** | **UI Spatial Steering** (`POST /steer`) | В любой момент (в `Co-Pilot` — на развилках; в `Autonomous` — прерывает очередь) | Кликает по узлу на графе: `Deep-Dive`, `Resolve Bridge`, `Score Mixer`, `Run OSINT`, `Prune Sink`, `Pin to Dossier`, подтверждает HITL-отправку Freeze Request. | Высший приоритет в `Interrupt Queue` |
 
 ---
@@ -40,33 +39,25 @@
 
 ```mermaid
 flowchart TD
-    S0["STEP 0 · INTAKE (0–0.5s)<br/>Python Regex/Checksum → ADDR_i, TX_i<br/>(+ Grok Fast ТОЛЬКО если свободный текст)"]
-    S1["STEP 1 · DETERMINISTIC AUTO-PIPELINE (0.5–4s, 0 LLM)<br/>1. fetch_transfers (+ SQLite api_cache)<br/>2. lookup_attribution (TagPacks + OFAC &lt;1ms)<br/>3. unpack_defi_semantics (DSU)<br/>4. Auto resolve_crosschain_hop (AVAX/THOR/LZ/WH)<br/>5. propagate_taint (FIFO/Haircut) + cluster_wallets<br/>6. Auto-Sink Pruning + Mint EV-01..N → SSE Push"]
-    G1{"active_frontier пуст?<br/>(всё линейно дошло до CEX/Sink)"}
-    S2A["STEP 2A · HUMAN INTERRUPT CHECK<br/>Очередь POST /steer (высший приоритет)"]
-    S2B["STEP 2B · COMPACT STATE (&lt;2k tok)<br/>Static Prompt + Dynamic Frontier (KV-Cache)"]
-    G2{"Тип узла во frontier?"}
-    GF["Grok Fast (&lt;1s)<br/>Обычная развилка / выбор ветки<br/>→ explore_node / osint / prune"]
-    GR["Grok Reasoning<br/>Миксер / Unknown Contract / Конфликт<br/>→ inspect_complex_tx / score_mixer_exits / hypothesis"]
-    EX["STEP 2D · PYTHON POLICY &amp; EXEC<br/>Pydantic + DLP → запуск тула + Auto-Pipeline<br/>→ Mint EV-XX → SQLite WAL → SSE + Langfuse"]
-    G3{"Стоп-условие?<br/>(frontier=0 / max_steps=12 / budget / CEX reached)"}
-    S3["STEP 3 · PRE-EVAL GATE (0.1s, 0 LLM)<br/>Python: проверка EV-ID, taint-математики,<br/>незакрытых известных мостов и gas-funder"]
-    S4["STEP 4 · SKEPTIC AUDIT (3s, Grok Reasoning)<br/>Чистый контекст: аудит inferred-гипотез,<br/>ложных совпадений миксера и prompt injection"]
+    S0["STEP 0 · INTAKE (0–0.5s)<br/>Python Regex/EIP-55/vout → seed<br/>(+ Grok triage_v1 ТОЛЬКО если свободный текст)"]
+    S1["STEP 1 · SEED & BRIDGE INDEX INGEST (0.5–3s, 0 LLM)<br/>1. fetch seed tx (BTC vout:0 → EV-01)<br/>2. bridge index linkage (THOR Midgard/THORNode → EV-02)<br/>3. outer destination tx (AVAX router tx → EV-03)<br/>4. Open frontier questions (router_recipient_unclear, attribution, splits) → SSE Push"]
+    S2A["STEP 2A · HUMAN INTERRUPT CHECK<br/>Очередь POST /steer (pause / focus / resume / stop)"]
+    S2B["STEP 2B · COMPACT STATE (&lt;2k tok)<br/>Static lead_v1 + 5 schemas + Dynamic FRONTIER, HYPOTHESES, EVIDENCE"]
+    S2C["STEP 2C · GROK HYPOTHESIS LOOP (1 tool / turn)<br/>1. record_hypothesis (H-XX + alternative + test_tool + falsification_criteria)<br/>2. Hard tool with hypothesis_id: inspect_complex_tx / osint_investigate / explore_node / score_mixer_exits<br/>3. resolve_hypothesis (H-XX → supported / refuted / inconclusive по новым EV)"]
+    EX["STEP 2D · PYTHON POLICY, HARD EXEC &amp; RESOLUTION GATE<br/>Schema + Policy + Budget → жёсткий тул или проверка resolve_hypothesis<br/>→ Mint EV-YY / observed C-XX / Fraction ledger → SQLite WAL → SSE"]
+    G3{"Стоп-условие?<br/>(frontier=0 &amp; гипотезы закрыты / max_steps=12 / 45s / finish)"}
+    S3["STEP 3 · PRE-EVAL DETERMINISTIC GATE (0.1s, 0 LLM)<br/>Python: проверка EV-ID, равенства долей Fraction=1,<br/>наличия test_result EV у каждой закрытой H-XX"]
+    S4["STEP 4 · SKEPTIC AUDIT (3s, skeptic_v1 без тулов)<br/>Изолированный аудит C-XX и H-XX: 5 проверок<br/>вкл. hypotheses_tested и защиту от prompt injection"]
     G4{"Вердикт Skeptic?"}
-    S5["STEP 5 · SYNTHESIS + VERIFIER (4s)<br/>1. Grok Reasoning пишет Summary по [EV-XX]<br/>2. Citation Verifier (Python) гидрирует хеши/суммы<br/>3. Export PDF/MD + CEX Freeze (HITL) + Langfuse URL"]
+    S5["STEP 5 · SUMMARY + LOCAL RENDER (3s)<br/>1. summary_v1 упорядочивает C-XX, H-XX (подтв. и опровергн.) и limitations<br/>2. Python рендерит JSON / Markdown / печатный HTML без свободного текста LLM"]
 
-    S0 --> S1 --> G1
-    G1 -->|"ДА (0 циклов LLM!)"| S3
-    G1 -->|"НЕТ (развилки / DeFi / миксер)"| S2A
-    S2A --> S2B --> G2
-    G2 -->|"Стандартная развилка"| GF --> EX
-    G2 -->|"Миксер / Эксплойт / Аномалия"| GR --> EX
-    EX --> G3
+    S0 --> S1 --> S2A
+    S2A --> S2B --> S2C --> EX --> G3
     G3 -->|"Продолжить"| S2A
-    G3 -->|"Готово (или Settlement)"| S3
-    S3 -->|"Пробел в мостах/газе"| S2A
+    G3 -->|"Готово (или SETTLEMENT_MODE)"| S3
+    S3 -->|"Пробел в проверке"| S2A
     S3 -->|"Pass"| S4 --> G4
-    G4 -->|"REOPEN (макс 1 раз)"| S2A
+    G4 -->|"REOPEN_FRONTIER (макс 1 раз)"| S2A
     G4 -->|"APPROVE"| S5
 ```
 
@@ -213,17 +204,15 @@ flowchart TD
 
 ---
 
-## 6. Наглядный посекундный прогон Hero Case (`0s → 45s`)
+## 6. Наглядный прогон демо по циклу проверки гипотез (`BTC → THORChain → Avalanche C-Chain`)
 
-Пример: **Cross-Chain Heist (`ETH → Uniswap → THORChain / Avalanche C-Chain → Tornado Cash → Binance Deposit`)**:
+Пример на реальной проверенной фикстуре [btc_thor_avax.json](../contracts/btc_thor_avax.json) (+ отдельно контрольная развилка 80/20 [split_control.json](../contracts/split_control.json)):
 
 | Время | Этап | Кто работает | Что именно вызывается | Что видит жюри на экране (SSE) |
 | :--- | :--- | :--- | :--- | :--- |
-| `0–1s` | **Step 0** | Python Regex | Парсит `tx_hash` (Ethereum), создаёт кейс в SQLite, открывает Langfuse Trace. | Открывается 3-панельный Workspace, появляется Seed Node. |
-| `1–4s` | **Step 1** | **Python Auto-Pipeline (0 LLM)** | `fetch_transfers` (Etherscan V2) → `lookup_attribution` (`<1ms` TagPacks/OFAC) → `unpack_defi_semantics` (видит Uniswap Swap → `BRIDGE_DEPOSIT` в THORChain) → **авто-вызов `resolve_crosschain_hop`** (THORChain Midgard находит выход на **Avalanche C-Chain!**) → **Routescan/AvaCloud** подтягивает хопы на AVAX → `cluster_wallets` (`ecrecover` C↔X↔P + gas-funder) → минт `EV-01..EV-06`. | За 3 секунды граф сам прорисовывает цепочку: `ETH Wallet` → `Uniswap Swap` → `THORChain` → **`AVAX C-Chain`**! |
-| `4–6s` | **Step 2** | **Grok Fast** | На AVAX C-Chain развилка (`fan-out = 2`): 60% ушло дальше на `0x4b0...` (`EV-07`), 40% ушло в пул миксера (`EV-08`). Grok Fast за `<1s` параллельно вызывает `explore_node(0x4b0...)` и передаёт узел миксера на эскалацию. | Слева в `AgentFeed` появляются карточки шагов Grok с бейджами `[EV-07]`, `[EV-08]`. |
-| `6–11s` | **Step 2** | **Python Auto-Pipeline** | Ветка `0x4b0...` автоматически пролетает 2 хопа по AVAX → попадает на адрес с тегом **`Binance Deposit`** (GraphSense TagPack) → **Auto-Sink Pruning** останавливает ветку, фиксирует `CASH-OUT TARGET (KYC)` (`EV-09`). | Загорается зелёный узел `Binance Deposit (KYC)` + бейдж `Accounted: 60%`. |
-| `11–18s` | **Step 2** | **Python Mixer Scorer → Grok Reasoning** | `score_mixer_exits(EV-08)` находит Top-3 кандидата (`Δt: 14m +35`, `Exact Gas Match +40`, `FIFO #1 +15` → `90%`). **Grok Reasoning** проверяет отсутствие противоречий и записывает `hypothesis` (`confidence: 0.84`, `[EV-08, EV-10]`). | Рисуется красная карточка миксера и **пунктирная стрелка (84%)** к вероятному выходу. |
-| `18–30s` | **Step 2A (HITL)** | **Человек (UI клик) → Python OSINT** | Жюри/ведущий кликает по подозреваемому узлу → жмёт **`[🔍 Run OSINT Lookup]`**. `/steer` прерывает очередь → **Olostep/Apify** находит тред в Chainabuse/X и ENS-имя → патч в граф (`EV-11`). | В правом `NodeInspector` наживо появляются OSINT-карточки со ссылками. |
-| `30–36s` | **Step 3–4** | **Python Pre-Eval Gate → Grok Reasoning (Skeptic)** | Код проверяет 100% `EV-01..EV-11` и taint-массу (`OK`). Skeptic подтверждает адекватность `confidence: 0.84` (`APPROVE`). | Статус кейса: `Verified · Ready for Dossier`. |
-| `36–42s` | **Step 5** | **Grok Reasoning → Citation Verifier → PDF** | Пользователь жмёт `Export Case Dossier`: Grok пишет summary по `[EV-XX]`, Python Verifier гидрирует точные хеши/ссылки Snowtrace & Etherscan, рендерит **PDF + `CEX Emergency Freeze Request` + Langfuse Audit Trail URL**. | Открывается готовое досье, 0 галлюцинированных хешей, 2-минутное демо закрыто идеально. |
+| `0–2s` | **Step 0–1** | **Python Seed Ingest (0 LLM)** | Читает BTC `vout:0` (137 000 sat, `EV-01`), связку THORChain Liquify Midgard/THORNode (`EV-02`) и верхнеуровневую tx на Avalanche (`EV-03`, где получатель — контракт роутера `0x00dc61...`). Оставляет доставку открытой (`coverage: 0%`). | Граф рисует `BTC vout:0 → THORChain → AVAX Router` + открытый вопрос `router_recipient_unclear`. |
+| `2–6s` | **Step 2 (H-01)** | **Grok (`lead_v1`) → Python `inspect_complex_tx`** | Grok открывает гипотезу `H-01` (`router_passthrough`: роутер переслал всю выплату одному получателю vs удержание/сплит) и вызывает `inspect_complex_tx(tx_ev="EV-03", focus="asset_flow", hypothesis_id="H-01")`. Python сверяет Avalanche Data API `internalTransactions` + Routescan `TransferOut` + Sourcify ABI → минтит `EV-04`, `EV-05` (`10.28855504 AVAX`, `economic_deliveries=1`), обновляет ledger и `C-01 (observed)`. | На панели гипотез `H-01: OPEN → TESTING`, на графе появляется реальный получатель `N-03` с 1 экономической доставкой. |
+| `6–9s` | **Step 2 (Resolve H-01)** | **Grok → Python Resolution Gate** | Grok вызывает `update_investigation(action="resolve_hypothesis", hypothesis_id="H-01", outcome="supported", support=["EV-04","EV-05"])`. Python проверяет, что `EV-04`/`EV-05` — свежие жёсткие `test_result` EV без конфликта. | `H-01` переходит в `SUPPORTED [EV-04, EV-05]`, `coverage: 100%` по плечу обмена. |
+| `9–15s` | **Step 2 (H-02)** | **Grok → Python `osint_investigate` (local)** | Grok проверяет гипотезу `H-02` (`service_association`: является ли `N-03` известной биржей/сервисом из TagPacks/OFAC?) через `osint_investigate(node_id="N-03", purpose="check_label", source="local", hypothesis_id="H-02")`. Python возвращает жёсткий `EV-06` (`no_match`, дата снимка) → Grok закрывает `H-02` как **`refuted`**! | В инспекторе `H-02: REFUTED [EV-06]` — `cashout = false` доказан проверкой реестра, а не догадкой. |
+| `15–22s` | **Step 2 (H-03 / HITL)** | **Grok / Оператор → `explore_node`** | При доступной истории AVAX Grok (или оператор через `POST /steer`) проверяет `H-03` (`onward_continuation`: ушли ли средства дальше с `N-03`?) через `explore_node(node_id="N-03", ..., hypothesis_id="H-03")` и закрывает `H-03`. *(Отдельно на `split_control.json` показывается выбор 80%-й ветки `H-01` при сохранении 20% открытыми.)* | Видна работа Pause / Focus / Resume и живое обновление статуса `H-03`. |
+| `22–28s` | **Step 3–5** | **Pre-Eval → `skeptic_v1` → `summary_v1` → Local Render** | Python проверяет инварианты долей и `hypothesis_evidence`. `skeptic_v1` независимо валидирует `C-01` и `H-01..H-03` (`hypotheses_tested: true` → `APPROVE`). `summary_v1` упорядочивает факты и проверенные гипотезы, Python рендерит JSON / Markdown / печатный HTML. | Готовое проверяемое досье с таблицей подтверждённых и опровергнутых гипотез, 0 галюцинаций. |
