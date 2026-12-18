@@ -78,3 +78,7 @@
 - In the LLM-first specification Grok sets the plan, edits the graph directly and decides when to prune or reopen branches. Ownership of investigation state is the sole exception to George’s standard. Code persists state, executes calls and enforces access and limits.
 - Retained two independent switches with defaults `REASONING_ENGINE=off` and `CITATION_VERIFIER=soft`. Distinguished inference checks from report export. Updated README, agent.md and both versions of the architecture, board, playbook and test plan.
 - Checked 34 local links, JSON examples, board syntax and the unchanged standard and eight reference cases. Exercised both boards in both languages in Chrome via Playwright, including card details and the document reader. All nine mode combinations are planned tests. No application or live Grok runs.
+
+### Stage 12 — UI event contract · 2026-12-18
+- Added `contract/`: `types.ts` (SSE events, graph, evidence, HTTP requests), `ronin_events.json` (a full 23-event Ronin case built from real Routescan responses kept in `d001d8f`) and a `README.md` with UI rendering rules.
+- Verified: `tsc --strict` compiles the types with the sample; a script checked `seq` order, required fields per event, edge references to nodes and `ev_ids` to evidence. No backend yet.
